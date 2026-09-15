@@ -1,0 +1,60 @@
+@startuml
+
+start
+
+:Login;
+
+:Choose Event;
+
+:Select Ticket Quantity;
+
+if (Already has an order?) then (Yes)
+
+:Show Error;
+stop
+
+else (No)
+
+endif
+
+if (Quantity <= 2?) then (No)
+
+:Show Error;
+stop
+
+else (Yes)
+
+endif
+
+if (Quota Available?) then (No)
+
+:Show "Ticket Sold Out";
+stop
+
+else (Yes)
+
+endif
+
+:Create Order;
+
+:Payment;
+
+if (Payment Success?) then (Yes)
+
+:Generate Ticket;
+
+:Generate QR Code;
+
+stop
+
+else (No)
+
+:Order Expired;
+
+:Restore Quota;
+
+stop
+
+endif
+
+@enduml

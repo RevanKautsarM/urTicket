@@ -1,0 +1,46 @@
+@startuml
+left to right direction
+
+actor User
+actor Admin
+
+rectangle StayTicket {
+
+  usecase "Register" as UC1
+  usecase "Login" as UC2
+  usecase "View Events" as UC3
+  usecase "View Event Detail" as UC4
+  usecase "Order Ticket" as UC5
+  usecase "Make Payment" as UC6
+  usecase "View Ticket" as UC7
+  usecase "Download E-Ticket" as UC8
+
+  usecase "Manage Events" as UC9
+  usecase "Manage Categories" as UC10
+  usecase "View Participants" as UC11
+  usecase "Scan QR Ticket" as UC12
+  usecase "View Dashboard" as UC13
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC7
+User --> UC8
+
+Admin --> UC2
+Admin --> UC9
+Admin --> UC10
+Admin --> UC11
+Admin --> UC12
+Admin --> UC13
+
+UC5 .> UC2 : <<include>>
+UC6 .> UC5 : <<include>>
+UC7 .> UC6 : <<extend>>
+UC8 .> UC7 : <<extend>>
+
+@enduml

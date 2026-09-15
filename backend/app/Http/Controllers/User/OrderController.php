@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Http\Controllers\User;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\User\OrderRequest;
+use App\Models\Event;
+use App\Models\Order;
+use App\Models\Ticket;
+use App\Models\TicketTier;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class OrderController extends Controller
+{
+    /**
+     * Proses pemesanan tiket (Checkout).
+     * Menerapkan DB Transaction dan Pessimistic Locking untuk mencegah Overbooking.
+     */
+    public function store(OrderRequest $request)
+    {
+        $user = auth()->user();
+        $validated = $request->validated();
+        $eventId = $validated['event_id'];
+        $quantity = $validated['quantity'];
+        $ticketTierId = $validated['ticket_tier_id'] ?? null;
+
+        // Business Rule: Satu user hanya boleh memiliki maksimal SATU order aktif/paid (VIP/Regular/dll) untuk setiap event.
+        $existingOrder = Order::where('user_id', $user->id)
+            ->where('event_id', $eventId)
+            ->whereIn('status', ['pending', 'paid'])
+            ->first();
+
+        if ($existingOrder) {
+            return response()->json([
+                'message' => 'Anda sudah memiliki pesanan (baik tiket reguler maupun tier lainnya) untuk event ini.'
+            ], 403);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $event = Event::where('id', $eventId)->lockForUpdate()->first();
+
+            $seatIds = $validated['seat_ids'] ?? [];
+
+            // If seats are selected
+            if (!empty($seatIds)) {
+                $seats = \App\Models\EventSeat::whereIn('id', $seatIds)
+                    ->where('event_id', $eventId)
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($seats->count() !== count($seatIds)) {
+                    DB::rollBack();
+                    return response()->json(['message' => 'Beberapa kursi yang dipilih tidak valid.'], 422);
+                }
+
+                foreach ($seats as $seat) {
+                    if ($seat->status !== 'available') {
+                        DB::rollBack();
+                        return response()->json(['message' => "Kursi {$seat->seat_code} sudah dipesan orang lain."], 422);
+                    }
+                }
+
+                // Total price from seats
+                $totalPrice = 0;
+                foreach ($seats as $seat) {
+                    $seatPrice = $seat->tier ? $seat->tier->price : $event->price;
+                    $totalPrice += $seatPrice;
+                }
+            } else if ($ticketTierId) {
+                // Lock tier row
+                $tier = TicketTier::where('id', $ticketTierId)
+                    ->where('event_id', $eventId)
+                    ->lockForUpdate()
+                    ->first();
+                
+                if (!$tier) {
+                    DB::rollBack();
+                    return response()->json(['message' => 'Tier tiket tidak valid untuk event ini.'], 422);
+                }
+
+                if ($tier->quota < $quantity) {
+                    DB::rollBack();
+                    return response()->json(['message' => 'Maaf, kuota tier tiket ini tidak mencukupi. Sisa kuota: ' . $tier->quota], 422);
+                }
+
+                $tier->decrement('quota', $quantity);
+                $totalPrice = $tier->price * $quantity;
+            } else {
+                if ($event->quota < $quantity) {
+                    DB::rollBack();
+                    return response()->json(['message' => 'Maaf, kuota tiket tidak mencukupi. Sisa kuota: ' . $event->quota], 422);
+                }
+
+                $event->decrement('quota', $quantity);
+                $totalPrice = $event->price * $quantity;
+            }
+
+            $orderNumber = 'ORD-' . strtoupper(Str::random(10));
+
+            // Buat Order
+            $order = Order::create([
+                'user_id'        => $user->id,
+                'event_id'       => $event->id,
+                'ticket_tier_id' => $ticketTierId,
+                'order_number'   => $orderNumber,
+                'quantity'       => $quantity,
+                'total_price'    => $totalPrice,
+                'status'         => 'pending',
+            ]);
+
+            // Link seats to order and mark booked
+            if (!empty($seatIds)) {
+                \App\Models\EventSeat::whereIn('id', $seatIds)->update([
+                    'status'   => 'booked',
+                    'order_id' => $order->id,
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'message'      => 'Pemesanan berhasil dibuat. Silakan lanjutkan ke pembayaran.',
+                'order_number' => $order->order_number,
+                'total_price'  => $order->total_price
+            ], 201);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'message' => 'Terjadi kesalahan sistem saat memproses pesanan Anda.',
+                'error'   => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Mengambil daftar pesanan pengguna saat ini.
+     */
+    public function index()
+    {
+        $orders = Order::with('event', 'tier')
+            ->where('user_id', auth()->id())
+            ->latest()
+            ->get();
+
+        return response()->json(['orders' => $orders]);
+    }
+}

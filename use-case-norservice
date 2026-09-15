@@ -1,0 +1,42 @@
+@startuml norService_UseCase
+
+left to right direction
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Petugas" as Petugas
+
+rectangle "norService System" {
+
+    usecase "Kelola Data Customer" as UC1
+    usecase "Kelola Data HP" as UC2
+    usecase "Buat Service Order" as UC3
+    usecase "Lihat Service Order" as UC4
+    usecase "Lakukan Pemeriksaan HP" as UC5
+    usecase "Kelola Detail Service" as UC6
+    usecase "Update Status Service" as UC7
+    usecase "Catat Pembayaran" as UC8
+    usecase "Lihat Riwayat Service" as UC9
+    usecase "Lihat Dashboard" as UC10
+}
+
+Petugas --> UC1
+Petugas --> UC2
+Petugas --> UC3
+Petugas --> UC4
+Petugas --> UC5
+Petugas --> UC6
+Petugas --> UC7
+Petugas --> UC8
+Petugas --> UC9
+Petugas --> UC10
+
+UC3 ..> UC1 : <<include>>
+UC3 ..> UC2 : <<include>>
+
+UC6 ..> UC5 : <<include>>
+
+@enduml

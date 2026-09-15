@@ -1,0 +1,23 @@
+@startuml
+
+actor Admin
+
+participant Scanner
+participant TicketController
+participant Ticket
+
+Admin -> Scanner : Scan QR
+
+Scanner -> TicketController : Validate Ticket
+
+TicketController -> Ticket : Find Ticket
+
+Ticket --> TicketController : Found
+
+TicketController -> Ticket : Update Status = Used
+
+Ticket --> TicketController : Success
+
+TicketController --> Scanner : Check-in Success
+
+@enduml

@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers\User;
+
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use Illuminate\Http\Request;
+
+class EventController extends Controller
+{
+    /**
+     * Menampilkan semua event yang statusnya 'published' untuk umum.
+     */
+    public function index(Request $request)
+    {
+        $query = Event::with('category', 'tiers')->where('status', 'published');
+
+        // Filter berdasarkan pencarian nama/deskripsi
+        if ($request->has('search') && !empty($request->search)) {
+            $searchTerm = '%' . $request->search . '%';
+            $query->where(function ($q) use ($searchTerm) {
+                $q->where('title', 'like', $searchTerm)
+                  ->orWhere('description', 'like', $searchTerm);
+            });
+        }
+
+        // Filter berdasarkan daerah/lokasi
+        if ($request->has('location') && !empty($request->location)) {
+            $query->where('location', 'like', '%' . $request->location . '%');
+        }
+
+        $events = $query->latest()->get();
+
+        // Ambil daftar daerah unik untuk filter frontend
+        $locations = Event::where('status', 'published')
+            ->select('location')
+            ->distinct()
+            ->pluck('location')
+            ->map(function ($loc) {
+                return $loc;
+            });
+            
+        return response()->json([
+            'events'    => $events,
+            'locations' => $locations
+        ]);
+    }
+
+    /**
+     * Menampilkan detail satu event.
+     */
+    public function show($slug)
+    {
+        $event = Event::with('category', 'tiers')->where('slug', $slug)->firstOrFail();
+        
+        return response()->json(['event' => $event]);
+    }
+
+    /**
+     * 6 event terbaru berdasarkan waktu dibuat.
+     */
+    public function latest()
+    {
+        $events = Event::with('category')
+            ->where('status', 'published')
+            ->latest()
+            ->limit(6)
+            ->get();
+
+        return response()->json(['events' => $events]);
+    }
+
+    /**
+     * 6 event terpopuler berdasarkan jumlah order.
+     */
+    public function popular()
+    {
+        $events = Event::with('category')
+            ->withCount('orders')
+            ->where('status', 'published')
+            ->orderByDesc('orders_count')
+            ->limit(6)
+            ->get();
+
+        return response()->json(['events' => $events]);
+    }
+
+    /**
+     * Upcoming event di area tertentu (date >= hari ini).
+     */
+    public function nearby(Request $request)
+    {
+        $location = $request->get('location', '');
+
+        $query = Event::with('category')
+            ->where('status', 'published')
+            ->whereDate('date', '>=', now());
+
+        if (!empty($location)) {
+            $query->where('location', 'like', '%' . $location . '%');
+        }
+
+        $events = $query->orderBy('date')->limit(6)->get();
+
+        // Daftar lokasi unik untuk dropdown
+        $locations = Event::where('status', 'published')
+            ->whereDate('date', '>=', now())
+            ->select('location')
+            ->distinct()
+            ->pluck('location');
+
+        return response()->json([
+            'events'    => $events,
+            'locations' => $locations,
+        ]);
+    }
+
+    /**
+     * Menampilkan daftar kursi venue/bioskop untuk event tertentu.
+     */
+    public function seats($id)
+    {
+        $seats = \App\Models\EventSeat::with('tier')
+            ->where('event_id', $id)
+            ->orderBy('row_code')
+            ->orderBy('seat_number')
+            ->get();
+
+        return response()->json([
+            'has_seats' => $seats->count() > 0,
+            'seats'     => $seats,
+        ]);
+    }
+}

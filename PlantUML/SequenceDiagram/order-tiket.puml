@@ -1,0 +1,38 @@
+@startuml
+
+actor User
+
+participant Frontend
+participant OrderController
+participant Event
+participant Order
+participant Payment
+participant Ticket
+
+User -> Frontend : Order Ticket
+
+Frontend -> OrderController : Submit Order
+
+OrderController -> Order : Check Existing Order
+
+Order --> OrderController : Not Found
+
+OrderController -> Event : Check Quota
+
+Event --> OrderController : Available
+
+OrderController -> Order : Create Order
+
+Order --> OrderController : Success
+
+OrderController -> Payment : Create Payment
+
+Payment --> OrderController : Paid
+
+OrderController -> Ticket : Generate Ticket
+
+Ticket --> OrderController : QR Generated
+
+OrderController --> Frontend : Success
+
+@enduml

@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #aa3bff;
+}
+
+/* ── Dark theme (default) ── */
+:root {
+  --bg-base:        #111827;  /* gray-900  */
+  --bg-surface:     #1f2937;  /* gray-800  */
+  --bg-surface-80:  rgba(31,41,55,0.8);
+  --bg-muted:       #374151;  /* gray-700  */
+  --bg-muted-50:    rgba(55,65,81,0.5);
+  --bg-input:       rgba(55,65,81,0.5);
+  --text-primary:   #f9fafb;  /* gray-50   */
+  --text-secondary: #9ca3af;  /* gray-400  */
+  --text-muted:     #6b7280;  /* gray-500  */
+  --text-subtle:    #4b5563;  /* gray-600  */
+  --border-color:   #374151;  /* gray-700  */
+  --border-soft:    rgba(55,65,81,0.5);
+  --border-softer:  rgba(55,65,81,0.3);
+  --nav-link-hover: rgba(55,65,81,0.5);
+}
+
+/* ── Light theme ── */
+html.light {
+  --bg-base:        #f8fafc;
+  --bg-surface:     #ffffff;
+  --bg-surface-80:  rgba(255,255,255,0.85);
+  --bg-muted:       #e2e8f0;
+  --bg-muted-50:    rgba(241,245,249,0.8);
+  --bg-input:       rgba(241,245,249,0.9);
+  --text-primary:   #0f172a;
+  --text-secondary: #64748b;
+  --text-muted:     #94a3b8;
+  --text-subtle:    #475569;
+  --border-color:   #e2e8f0;
+  --border-soft:    rgba(226,232,240,0.8);
+  --border-softer:  rgba(226,232,240,0.6);
+  --nav-link-hover: rgba(226,232,240,0.7);
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Smooth transition for all themed elements */
+*, *::before, *::after {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 0.2s;
+  transition-timing-function: ease;
+}

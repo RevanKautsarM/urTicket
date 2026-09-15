@@ -1,0 +1,31 @@
+@startuml
+
+start
+
+:Admin Scan QR;
+
+if (Ticket Exists?) then (No)
+
+:Show Invalid Ticket;
+stop
+
+else (Yes)
+
+endif
+
+if (Ticket Already Used?) then (Yes)
+
+:Reject Check-in;
+stop
+
+else (No)
+
+endif
+
+:Update Ticket Status = Used;
+
+:Check-in Success;
+
+stop
+
+@enduml
