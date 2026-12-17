@@ -51,9 +51,9 @@ export default function Register() {
                     description: form.description,
                 });
                 setSuccessMsg('Akun dibuat! Permohonan Organizer Anda berstatus pending dan menunggu persetujuan Admin.');
-                setTimeout(() => navigate('/my-tickets'), 1800);
+                setTimeout(() => navigate('/'), 1800);
             } else {
-                navigate('/my-tickets');
+                navigate('/');
             }
         } catch (err) {
             if (err.response?.status === 422) {

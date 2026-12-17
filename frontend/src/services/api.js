@@ -1,15 +1,11 @@
 import axios from 'axios';
+import { BACKEND_URL, assetUrl } from '../utils/url';
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
-export function getStorageUrl(path) {
-    if (!path) return null;
-    if (path.startsWith('http')) return path;
-    return `${API_URL}/storage/${path}`;
-}
+export const API_URL = BACKEND_URL;
+export const getStorageUrl = assetUrl;
 
 const api = axios.create({
-    baseURL: `${API_URL}/api`,
+    baseURL: import.meta.env.VITE_API_URL || `${BACKEND_URL}/api`,
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'

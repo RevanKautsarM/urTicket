@@ -7,7 +7,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx'
 import { GoogleOAuthProvider } from '@react-oauth/google';
 
 // Real Google Client ID - update this if you see login errors
-const GOOGLE_CLIENT_ID = '499114289913-4jjaarcrlfqm1a231ha4p35tggugvj3d.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '499114289913-4jjaarcrlfqm1a231ha4p35tggugvj3d.apps.googleusercontent.com';
 
 createRoot(document.getElementById('root')).render(
     <StrictMode>

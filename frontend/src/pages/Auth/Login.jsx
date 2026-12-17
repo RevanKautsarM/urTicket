@@ -13,13 +13,13 @@ export default function Login() {
     const [loading, setLoading] = useState(false);
 
     const redirectByRole = (user) => {
-        if (!user) return navigate('/dashboard');
+        if (!user) return navigate('/');
         if (user.role === 'super_admin' || user.role === 'admin') {
             navigate('/admin/dashboard');
         } else if (user.role === 'organizer') {
             navigate('/organizer/dashboard');
         } else {
-            navigate('/my-tickets');
+            navigate('/');
         }
     };
 

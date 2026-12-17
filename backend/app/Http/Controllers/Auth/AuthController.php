@@ -18,15 +18,27 @@ class AuthController extends Controller
     {
         $user = User::where('email', $request->email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user) {
             return response()->json([
                 'message' => 'Email atau password salah.',
             ], 401);
         }
 
-        if ($user->role !== 'admin' && $user->role !== 'organizer') {
+        if (empty($user->password)) {
             return response()->json([
-                'message' => 'Silakan gunakan Login with Google.',
+                'message' => 'Akun ini terdaftar melalui Google. Silakan gunakan Login dengan Google.',
+            ], 403);
+        }
+
+        if (!Hash::check($request->password, $user->password)) {
+            return response()->json([
+                'message' => 'Email atau password salah.',
+            ], 401);
+        }
+
+        if ($user->is_active === false || $user->is_active === 0) {
+            return response()->json([
+                'message' => 'Akun Anda telah dinonaktifkan.',
             ], 403);
         }
 
@@ -145,12 +157,20 @@ class AuthController extends Controller
                 'google_id' => $googleUser->id,
                 'avatar'    => $googleUser->avatar,
                 'role'      => 'user',
+                'is_active' => true,
             ]);
         } else {
-            $user->update([
-                'google_id' => $googleUser->id,
-                'avatar'    => $googleUser->avatar,
-            ]);
+            if ($user->is_active === false || $user->is_active === 0) {
+                return response()->json([
+                    'message' => 'Akun Anda telah dinonaktifkan.',
+                ], 403);
+            }
+
+            $updateData = ['google_id' => $googleUser->id];
+            if (empty($user->avatar) && !empty($googleUser->avatar)) {
+                $updateData['avatar'] = $googleUser->avatar;
+            }
+            $user->update($updateData);
         }
 
         $user->tokens()->delete();
@@ -158,58 +178,6 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login Google berhasil.',
-            'user'    => $user,
-            'token'   => $token,
-        ], 200);
-    }
-
-    /**
-     * Login with GitHub OAuth (for Users).
-     */
-    public function githubLogin(\Illuminate\Http\Request $request)
-    {
-        $request->validate([
-            'access_token' => 'required|string',
-        ]);
-
-        if ($request->access_token === 'dummy_github_token') {
-            // Mock GitHub User
-            $githubUser = (object) [
-                'id' => 'github_dummy_002',
-                'name' => 'Siti Rahayu (GitHub Demo)',
-                'email' => 'sitidemo@gmail.com',
-                'avatar' => 'https://ui-avatars.com/api/?name=Siti+Rahayu&background=ec4899&color=fff&size=128',
-            ];
-        } else {
-            try {
-                $githubUser = Socialite::driver('github')->stateless()->userFromToken($request->access_token);
-            } catch (\Exception $e) {
-                return response()->json(['message' => 'Token GitHub tidak valid atau kedaluwarsa.'], 401);
-            }
-        }
-
-        $user = User::where('github_id', $githubUser->id)->orWhere('email', $githubUser->email)->first();
-
-        if (!$user) {
-            $user = User::create([
-                'name'      => $githubUser->name ?? $githubUser->nickname,
-                'email'     => $githubUser->email,
-                'github_id' => $githubUser->id,
-                'avatar'    => $githubUser->avatar,
-                'role'      => 'user',
-            ]);
-        } else {
-            $user->update([
-                'github_id' => $githubUser->id,
-                'avatar'    => $githubUser->avatar,
-            ]);
-        }
-
-        $user->tokens()->delete();
-        $token = $user->createToken('auth-token')->plainTextToken;
-
-        return response()->json([
-            'message' => 'Login GitHub berhasil.',
             'user'    => $user,
             'token'   => $token,
         ], 200);

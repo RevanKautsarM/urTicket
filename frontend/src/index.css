@@ -90,8 +90,8 @@ h1, h2, h3, h4, .font-display {
 }
 
 /* Smooth interactive transitions */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+a, button, input, select, textarea {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity, transform;
   transition-duration: 0.18s;
   transition-timing-function: ease;
 }

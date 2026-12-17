@@ -65,7 +65,7 @@ class TicketController extends Controller
         // Generate QR dalam format SVG
         // Note: Simple QrCode akan menghasilkan string XML/SVG
         $qrImage = QrCode::size(300)
-            ->color(107, 33, 168) // Warna ungu
+            ->color(116, 85, 232) // Electric Violet (#7455E8)
             ->generate($qrData);
 
         return response($qrImage)->header('Content-Type', 'image/svg+xml');

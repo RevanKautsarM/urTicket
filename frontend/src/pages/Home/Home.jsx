@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import publicService from '../../services/publicService';
-import { getStorageUrl } from '../../services/api';
+import EventCard from '../../components/EventCard';
+import { assetUrl } from '../../utils/url';
+import { formatEventPrice } from '../../utils/price';
 import {
-    MapPin, Calendar, ArrowRight, Grid, Music, Mic2, Star,
-    Music4, Users, Search, Sparkles, Ticket
+    Calendar, Grid, Music, Mic2, Star,
+    Music4, Users, Search, Sparkles, Ticket, AlertCircle
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -29,9 +31,13 @@ function EventCardSkeleton() {
     );
 }
 
-export default function EventList() {
+export default function Home() {
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    const [error, setError] = useState('');
     const [sortBy, setSortBy] = useState('latest');
     const [searchInput, setSearchInput] = useState('');
     const [searchParams, setSearchParams] = useSearchParams();
@@ -44,19 +50,33 @@ export default function EventList() {
         setSearchInput(searchQuery);
     }, [searchQuery]);
 
-    useEffect(() => {
-        setLoading(true);
+    const loadEvents = (targetPage = 1, append = false) => {
+        if (append) {
+            setLoadingMore(true);
+        } else {
+            setLoading(true);
+        }
+        setError('');
         const query = searchQuery || categoryQuery;
-        publicService.getEvents({ search: query })
+        publicService.getEvents({ search: query, page: targetPage })
             .then(res => {
                 let fetched = res.data.events || [];
                 if (categoryQuery && categoryQuery !== 'Semua') {
                     fetched = fetched.filter(e => e.category?.name === categoryQuery);
                 }
-                setEvents(fetched);
+                setEvents(prev => (append ? [...prev, ...fetched] : fetched));
+                setHasMore(Boolean(res.data.pagination?.has_more));
+                setPage(targetPage);
             })
-            .catch(err => console.error(err))
-            .finally(() => setLoading(false));
+            .catch(() => setError('Gagal memuat daftar event. Periksa koneksi Anda dan coba lagi.'))
+            .finally(() => {
+                setLoading(false);
+                setLoadingMore(false);
+            });
+    };
+
+    useEffect(() => {
+        loadEvents(1, false);
     }, [searchQuery, categoryQuery]);
 
     const handleSearchSubmit = (e) => {
@@ -90,17 +110,6 @@ export default function EventList() {
     }, [events, sortBy]);
 
     const featuredEvent = !searchQuery && !categoryQuery && sortedEvents.length > 0 ? sortedEvents[0] : null;
-
-    const renderPoster = (poster) => getStorageUrl(poster);
-
-    const formatPrice = (event) => {
-        if (event.tiers && event.tiers.length > 0) {
-            const minPrice = Math.min(...event.tiers.map(t => Number(t.price)));
-            return minPrice === 0 ? 'Gratis' : `Mulai Rp ${minPrice.toLocaleString('id-ID')}`;
-        }
-        if (!event.price || Number(event.price) === 0) return 'Gratis';
-        return `Rp ${Number(event.price).toLocaleString('id-ID')}`;
-    };
 
     return (
         <div className="w-full min-h-screen" style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}>
@@ -154,56 +163,59 @@ export default function EventList() {
                             </div>
 
                             {/* Right: Featured Event Spotlight */}
-                            <div className="lg:col-span-5">
-                                {featuredEvent ? (
-                                    <Link
-                                        to={`/events/${featuredEvent.slug}`}
-                                        className="group block rounded-2xl overflow-hidden border transition-transform duration-200 hover:-translate-y-1"
-                                        style={{
-                                            backgroundColor: 'var(--bg-base)',
-                                            borderColor: 'var(--border-soft)',
-                                            boxShadow: 'var(--shadow-md)',
-                                        }}
-                                    >
-                                        <div className="aspect-[16/10] w-full overflow-hidden relative" style={{ backgroundColor: 'var(--bg-muted)' }}>
-                                            {featuredEvent.poster ? (
-                                                <img
-                                                    src={renderPoster(featuredEvent.poster)}
-                                                    alt={featuredEvent.title}
-                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                                />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center">
-                                                    <Ticket size={40} style={{ color: 'var(--text-muted)' }} />
-                                                </div>
-                                            )}
-                                            <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[11px] font-bold text-white"
-                                                style={{ backgroundColor: 'var(--color-primary)' }}>
-                                                Featured
-                                            </span>
-                                        </div>
-                                        <div className="p-5">
-                                            <p className="text-xs font-semibold mb-1" style={{ color: 'var(--color-primary)' }}>
-                                                {featuredEvent.category?.name || 'Event'}
-                                            </p>
-                                            <h3 className="text-lg font-bold line-clamp-1 mb-2" style={{ color: 'var(--text-primary)' }}>
-                                                {featuredEvent.title}
-                                            </h3>
-                                            <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                                <span className="flex items-center gap-1.5">
-                                                    <Calendar size={14} />
-                                                    {new Date(featuredEvent.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                                </span>
-                                                <span className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
-                                                    {formatPrice(featuredEvent)}
+                            {(loading || featuredEvent) && (
+                                <div className="lg:col-span-5">
+                                    {loading ? (
+                                        <EventCardSkeleton />
+                                    ) : (
+                                        <Link
+                                            to={`/events/${featuredEvent.slug}`}
+                                            className="group block rounded-2xl overflow-hidden border transition-transform duration-200 hover:-translate-y-1"
+                                            style={{
+                                                backgroundColor: 'var(--bg-base)',
+                                                borderColor: 'var(--border-soft)',
+                                                boxShadow: 'var(--shadow-md)',
+                                            }}
+                                        >
+                                            <div className="aspect-[16/10] w-full overflow-hidden relative" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                                                {featuredEvent.poster ? (
+                                                    <img
+                                                        src={assetUrl(featuredEvent.poster)}
+                                                        alt={featuredEvent.title}
+                                                        fetchPriority="high"
+                                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                    />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center">
+                                                        <Ticket size={40} style={{ color: 'var(--text-muted)' }} />
+                                                    </div>
+                                                )}
+                                                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[11px] font-bold text-white"
+                                                    style={{ backgroundColor: 'var(--color-primary)' }}>
+                                                    Featured
                                                 </span>
                                             </div>
-                                        </div>
-                                    </Link>
-                                ) : (
-                                    <EventCardSkeleton />
-                                )}
-                            </div>
+                                            <div className="p-5">
+                                                <p className="text-xs font-semibold mb-1" style={{ color: 'var(--color-primary)' }}>
+                                                    {featuredEvent.category?.name || 'Event'}
+                                                </p>
+                                                <h3 className="text-lg font-bold line-clamp-1 mb-2" style={{ color: 'var(--text-primary)' }}>
+                                                    {featuredEvent.title}
+                                                </h3>
+                                                <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                                    <span className="flex items-center gap-1.5">
+                                                        <Calendar size={14} />
+                                                        {new Date(featuredEvent.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                    </span>
+                                                    <span className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
+                                                        {formatEventPrice(featuredEvent)}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </section>
@@ -284,71 +296,39 @@ export default function EventList() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {[1, 2, 3, 4, 5, 6].map((n) => <EventCardSkeleton key={n} />)}
                     </div>
-                ) : sortedEvents.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {sortedEvents.map((event) => (
-                            <Link
-                                key={event.id}
-                                to={`/events/${event.slug}`}
-                                className="group rounded-2xl overflow-hidden border flex flex-col transition-transform duration-200 hover:-translate-y-1"
-                                style={{
-                                    backgroundColor: 'var(--bg-surface)',
-                                    borderColor: 'var(--border-soft)',
-                                    boxShadow: 'var(--shadow-sm)',
-                                }}
-                            >
-                                <div className="aspect-[16/10] w-full overflow-hidden relative" style={{ backgroundColor: 'var(--bg-muted)' }}>
-                                    {event.poster ? (
-                                        <img
-                                            src={renderPoster(event.poster)}
-                                            alt={event.title}
-                                            loading="lazy"
-                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex items-center justify-center">
-                                            <Ticket size={36} style={{ color: 'var(--text-muted)' }} />
-                                        </div>
-                                    )}
-                                    {event.category?.name && (
-                                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[11px] font-semibold backdrop-blur-md"
-                                            style={{ backgroundColor: 'var(--bg-surface-80)', color: 'var(--text-primary)' }}>
-                                            {event.category.name}
-                                        </span>
-                                    )}
-                                </div>
-
-                                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                                    <div>
-                                        <h3 className="text-base font-bold line-clamp-2 mb-2 group-hover:text-[var(--color-primary)]"
-                                            style={{ color: 'var(--text-primary)' }}>
-                                            {event.title}
-                                        </h3>
-                                        <div className="space-y-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                            <p className="flex items-center gap-1.5">
-                                                <Calendar size={14} style={{ color: 'var(--color-primary)' }} />
-                                                <span>{new Date(event.date).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                                            </p>
-                                            <p className="flex items-center gap-1.5 line-clamp-1">
-                                                <MapPin size={14} style={{ color: 'var(--color-primary)' }} />
-                                                <span className="truncate">{event.location}</span>
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="pt-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--border-softer)' }}>
-                                        <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                                            {formatPrice(event)}
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--color-primary)' }}>
-                                            <span>Lihat Detail</span>
-                                            <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-                                        </span>
-                                    </div>
-                                </div>
-                            </Link>
-                        ))}
+                ) : error ? (
+                    <div className="rounded-2xl border p-12 text-center space-y-3" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
+                        <AlertCircle size={40} className="mx-auto text-red-500" />
+                        <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>Terjadi Kesalahan</h3>
+                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{error}</p>
+                        <button
+                            onClick={() => loadEvents(1, false)}
+                            className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                            style={{ backgroundColor: 'var(--color-primary)' }}
+                        >
+                            Coba Lagi
+                        </button>
                     </div>
+                ) : sortedEvents.length > 0 ? (
+                    <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {sortedEvents.map((event) => (
+                                <EventCard key={event.id} event={event} />
+                            ))}
+                        </div>
+                        {hasMore && (
+                            <div className="flex justify-center pt-4">
+                                <button
+                                    onClick={() => loadEvents(page + 1, true)}
+                                    disabled={loadingMore}
+                                    className="px-6 py-2.5 rounded-xl text-xs font-semibold border cursor-pointer disabled:opacity-50"
+                                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+                                >
+                                    {loadingMore ? 'Memuat...' : 'Muat Lebih Banyak'}
+                                </button>
+                            </div>
+                        )}
+                    </>
                 ) : (
                     <div className="rounded-2xl border p-12 text-center" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
                         <Ticket size={40} className="mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />

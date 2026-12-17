@@ -113,20 +113,34 @@ class PaymentController extends Controller
             'payment_id' => 'required|exists:payments,id',
         ]);
 
-        $user    = auth()->user();
-        $payment = Payment::with('order')->findOrFail($request->payment_id);
-
-        // Pastikan payment milik user ini
-        if ($payment->order->user_id !== $user->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
-
-        if ($payment->status !== 'pending') {
-            return response()->json(['message' => 'Pembayaran sudah diproses.'], 400);
-        }
+        $user = auth()->user();
 
         try {
             DB::beginTransaction();
+
+            OrderController::expireStalePendingOrders();
+
+            $payment = Payment::with('order')
+                ->where('id', $request->payment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($payment->order->user_id !== $user->id) {
+                DB::rollBack();
+                return response()->json(['message' => 'Akses ditolak.'], 403);
+            }
+
+            if ($payment->status !== 'pending' || $payment->order->status !== 'pending') {
+                DB::rollBack();
+                return response()->json(['message' => 'Pembayaran sudah diproses atau kedaluwarsa.'], 400);
+            }
+
+            $order = Order::where('id', $payment->order_id)->lockForUpdate()->firstOrFail();
+
+            if (Ticket::where('order_id', $order->id)->exists()) {
+                DB::rollBack();
+                return response()->json(['message' => 'Tiket untuk pesanan ini sudah diterbitkan.'], 400);
+            }
 
             // 1. Update payment status
             $payment->update([
@@ -135,7 +149,6 @@ class PaymentController extends Controller
             ]);
 
             // 2. Update order status
-            $order = $payment->order;
             $order->update(['status' => 'paid']);
 
             // 3. Generate tiket (assign seat_code if seats booked)
@@ -172,11 +185,213 @@ class PaymentController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            \Illuminate\Support\Facades\Log::error('Payment confirm error: ' . $e->getMessage());
             return response()->json([
                 'message' => 'Gagal memproses pembayaran.',
-                'error'   => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Buat atau ambil Midtrans Snap Token untuk Order (QRIS Sandbox).
+     */
+    public function createSnapToken(Request $request)
+    {
+        $request->validate([
+            'order_number' => 'required|string|exists:orders,order_number',
+        ]);
+
+        $user = auth()->user();
+        $order = Order::with('event')->where('order_number', $request->order_number)->firstOrFail();
+
+        if ($order->user_id !== $user->id) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        if ($order->status !== 'pending') {
+            return response()->json(['message' => 'Pesanan ini tidak lagi menunggu pembayaran.'], 400);
+        }
+
+        $serverKey = config('midtrans.server_key');
+        if (empty($serverKey)) {
+            return response()->json(['message' => 'Konfigurasi Midtrans Server Key belum diatur.'], 500);
+        }
+
+        $existingPayment = Payment::where('order_id', $order->id)->where('status', 'pending')->first();
+        if ($existingPayment && !empty($existingPayment->snap_token)) {
+            return response()->json([
+                'snap_token' => $existingPayment->snap_token,
+                'client_key' => config('midtrans.client_key'),
+                'payment'    => $existingPayment,
+                'order'      => $order,
+            ]);
+        }
+
+        $snapUrl = config('midtrans.is_production')
+            ? 'https://app.midtrans.com/snap/v1/transactions'
+            : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+        $response = \Illuminate\Support\Facades\Http::withBasicAuth($serverKey, '')
+            ->post($snapUrl, [
+                'transaction_details' => [
+                    'order_id'     => $order->order_number,
+                    'gross_amount' => (int) $order->total_price,
+                ],
+                'enabled_payments' => ['qris', 'gopay'],
+                'customer_details' => [
+                    'first_name' => $user->name,
+                    'email'      => $user->email,
+                ],
+            ]);
+
+        if (!$response->successful()) {
+            \Illuminate\Support\Facades\Log::error('Midtrans Snap error: ' . $response->body());
+            return response()->json(['message' => 'Gagal membuat transaksi Midtrans.'], 502);
+        }
+
+        $snapToken = $response->json('token');
+
+        $payment = Payment::updateOrCreate(
+            ['order_id' => $order->id],
+            [
+                'payment_method'     => 'qris',
+                'payment_code'       => $order->order_number,
+                'snap_token'         => $snapToken,
+                'amount'             => $order->total_price,
+                'status'             => 'pending',
+                'transaction_status' => 'pending',
+            ]
+        );
+
+        return response()->json([
+            'snap_token' => $snapToken,
+            'client_key' => config('midtrans.client_key'),
+            'payment'    => $payment,
+            'order'      => $order,
+        ]);
+    }
+
+    /**
+     * Webhook / Payment Notification dari Midtrans (tanpa Sanctum).
+     */
+    public function midtransWebhook(Request $request)
+    {
+        $serverKey   = config('midtrans.server_key');
+        $orderId     = (string) $request->input('order_id');
+        $statusCode  = (string) $request->input('status_code');
+        $grossAmount = (string) $request->input('gross_amount');
+        $signature   = (string) $request->input('signature_key');
+
+        $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+        if (!hash_equals($expectedSignature, $signature)) {
+            return response()->json(['message' => 'Invalid signature'], 403);
+        }
+
+        $this->syncMidtransTransaction(
+            $orderId,
+            (string) $request->input('transaction_status'),
+            (string) $request->input('transaction_id'),
+            (string) $request->input('payment_type'),
+            (string) $request->input('fraud_status', 'accept')
+        );
+
+        return response()->json(['message' => 'OK']);
+    }
+
+    /**
+     * Cek status pembayaran Order milik Customer (sinkronisasi ke API Midtrans jika masih pending).
+     */
+    public function checkMidtransStatus(string $orderNumber)
+    {
+        $order = Order::with('event')->where('order_number', $orderNumber)->firstOrFail();
+        if ($order->user_id !== auth()->id()) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        $payment = Payment::where('order_id', $order->id)->first();
+
+        if ($order->status === 'pending') {
+            $serverKey = config('midtrans.server_key');
+            if (!empty($serverKey)) {
+                $statusUrl = config('midtrans.is_production')
+                    ? "https://api.midtrans.com/v2/{$orderNumber}/status"
+                    : "https://api.sandbox.midtrans.com/v2/{$orderNumber}/status";
+
+                $res = \Illuminate\Support\Facades\Http::withBasicAuth($serverKey, '')->get($statusUrl);
+                if ($res->successful() && $res->json('transaction_status')) {
+                    $this->syncMidtransTransaction(
+                        $orderNumber,
+                        (string) $res->json('transaction_status'),
+                        (string) $res->json('transaction_id'),
+                        (string) $res->json('payment_type'),
+                        (string) $res->json('fraud_status', 'accept')
+                    );
+                    $order->refresh();
+                    $payment = Payment::where('order_id', $order->id)->first();
+                }
+            }
+        }
+
+        return response()->json([
+            'order'   => $order,
+            'payment' => $payment,
+        ]);
+    }
+
+    private function syncMidtransTransaction(string $orderNumber, string $txStatus, string $txId, string $paymentType, string $fraudStatus = 'accept'): void
+    {
+        DB::transaction(function () use ($orderNumber, $txStatus, $txId, $paymentType, $fraudStatus) {
+            $order = Order::where('order_number', $orderNumber)->lockForUpdate()->first();
+            if (!$order) return;
+
+            $payment = Payment::where('order_id', $order->id)->lockForUpdate()->first();
+
+            $isPaid = ($txStatus === 'settlement') || ($txStatus === 'capture' && $fraudStatus === 'accept');
+
+            if ($isPaid) {
+                if ($payment) {
+                    $payment->update([
+                        'status'             => 'success',
+                        'transaction_id'     => $txId ?: $payment->transaction_id,
+                        'payment_type'       => $paymentType ?: $payment->payment_type,
+                        'transaction_status' => $txStatus,
+                        'payment_date'       => $payment->payment_date ?? now(),
+                    ]);
+                }
+                if ($order->status !== 'paid') {
+                    $order->update(['status' => 'paid']);
+                }
+                if (!Ticket::where('order_id', $order->id)->exists()) {
+                    $bookedSeats = \App\Models\EventSeat::where('order_id', $order->id)->get();
+                    $qty = $order->quantity ?? 1;
+                    if ($bookedSeats->count() > 0) {
+                        \App\Models\EventSeat::where('order_id', $order->id)->update(['reserved_until' => null]);
+                    }
+                    for ($i = 0; $i < $qty; $i++) {
+                        Ticket::create([
+                            'order_id'      => $order->id,
+                            'ticket_number' => 'TICK-' . strtoupper(Str::random(12)),
+                            'secret_key'    => bin2hex(random_bytes(16)),
+                            'seat_code'     => isset($bookedSeats[$i]) ? $bookedSeats[$i]->seat_code : null,
+                            'status'        => 'active',
+                        ]);
+                    }
+                }
+            } elseif (in_array($txStatus, ['expire', 'cancel', 'deny'])) {
+                $mapped = $txStatus === 'expire' ? 'expired' : ($txStatus === 'cancel' ? 'cancelled' : 'failed');
+                if ($payment) {
+                    $payment->update([
+                        'status'             => $mapped,
+                        'transaction_id'     => $txId ?: $payment->transaction_id,
+                        'payment_type'       => $paymentType ?: $payment->payment_type,
+                        'transaction_status' => $txStatus,
+                    ]);
+                }
+                if ($order->status === 'pending') {
+                    $order->update(['status' => 'cancelled']);
+                }
+            }
+        });
     }
 
     /**

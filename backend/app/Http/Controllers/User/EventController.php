@@ -13,7 +13,12 @@ class EventController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Event::with('category', 'tiers')->where('status', 'published');
+        $query = Event::with([
+                'category:id,name,slug',
+                'tiers:id,event_id,name,price,quota',
+            ])
+            ->where('status', 'published')
+            ->select(['id', 'category_id', 'title', 'slug', 'poster', 'date', 'location', 'price', 'quota', 'status', 'created_at']);
 
         // Filter berdasarkan pencarian nama/deskripsi/kategori
         if ($request->has('search') && !empty($request->search)) {
@@ -32,20 +37,28 @@ class EventController extends Controller
             $query->where('location', 'like', '%' . $request->location . '%');
         }
 
-        $events = $query->latest()->get();
+        $perPage = min((int) $request->get('per_page', 12), 50);
+        $paginator = $query->latest()->paginate($perPage);
 
-        // Ambil daftar daerah unik untuk filter frontend
-        $locations = Event::where('status', 'published')
-            ->select('location')
-            ->distinct()
-            ->pluck('location')
-            ->map(function ($loc) {
-                return $loc;
-            });
-            
+        // Cache daftar lokasi selama 5 menit agar tidak query distinct berulang
+        $locations = \Illuminate\Support\Facades\Cache::remember('published_event_locations', 300, function () {
+            return Event::where('status', 'published')
+                ->select('location')
+                ->distinct()
+                ->pluck('location')
+                ->values();
+        });
+
         return response()->json([
-            'events'    => $events,
-            'locations' => $locations
+            'events'     => $paginator->items(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'has_more'     => $paginator->hasMorePages(),
+            ],
+            'locations'  => $locations,
         ]);
     }
 
@@ -54,7 +67,10 @@ class EventController extends Controller
      */
     public function show($slug)
     {
-        $event = Event::with('category', 'tiers')->where('slug', $slug)->firstOrFail();
+        $event = Event::with('category', 'tiers')
+            ->where('slug', $slug)
+            ->where('status', 'published')
+            ->firstOrFail();
         
         return response()->json(['event' => $event]);
     }

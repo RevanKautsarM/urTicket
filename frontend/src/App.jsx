@@ -9,17 +9,18 @@ import AdminLayout from './layouts/AdminLayout';
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Auth Pages (Lazy)
 const Login = lazy(() => import('./pages/Auth/Login'));
 const Register = lazy(() => import('./pages/Auth/Register'));
 
-// Public Pages (Lazy)
-const PublicEventList = lazy(() => import('./pages/Public/EventList'));
+// Public & Home Pages (Lazy)
+const Home = lazy(() => import('./pages/Home/Home'));
+const EventsList = lazy(() => import('./pages/Events/EventsList'));
 const EventDetail = lazy(() => import('./pages/Public/EventDetail'));
 
 // User Pages (Lazy)
-const UserDashboard = lazy(() => import('./pages/User/Dashboard'));
 const MyTickets = lazy(() => import('./pages/User/MyTickets'));
 const Checkout = lazy(() => import('./pages/User/Checkout'));
 const Payment = lazy(() => import('./pages/User/Payment'));
@@ -31,6 +32,8 @@ const EventList = lazy(() => import('./pages/Admin/Event/EventList'));
 const EventForm = lazy(() => import('./pages/Admin/Event/EventForm'));
 const CheckIn = lazy(() => import('./pages/Organizer/CheckIn'));
 const OrganizerDashboard = lazy(() => import('./pages/Organizer/Dashboard'));
+const GateScanners = lazy(() => import('./pages/Organizer/GateScanners'));
+const ScannerDashboard = lazy(() => import('./pages/Scanner/ScannerDashboard'));
 const UserList = lazy(() => import('./pages/Admin/UserList'));
 
 function PageLoader() {
@@ -45,11 +48,14 @@ export default function App() {
     return (
         <BrowserRouter>
             <AuthProvider>
-                <Suspense fallback={<PageLoader />}>
+                <ErrorBoundary>
+                    <Suspense fallback={<PageLoader />}>
                     <Routes>
                         {/* Public / Guest Routes */}
+                        {/* Beranda resmi = pages/Home/Home.jsx. Jangan membuat halaman beranda kedua. */}
                         <Route path="/" element={<AppLayout />}>
-                            <Route index element={<PublicEventList />} />
+                            <Route index element={<Home />} />
+                            <Route path="events" element={<EventsList />} />
                             <Route path="events/:slug" element={<EventDetail />} />
                         </Route>
                         
@@ -64,7 +70,7 @@ export default function App() {
                         <Route element={
                             <ProtectedRoute><AppLayout /></ProtectedRoute>
                         }>
-                            <Route path="/dashboard" element={<UserDashboard />} />
+                            <Route path="/dashboard" element={<Navigate to="/" replace />} />
                             <Route path="/my-tickets" element={<MyTickets />} />
                             <Route path="/profile" element={<Profile />} />
                             <Route path="/checkout/:id" element={<Checkout />} />
@@ -87,13 +93,30 @@ export default function App() {
                             <ProtectedRoute role="organizer"><AppLayout /></ProtectedRoute>
                         }>
                             <Route path="/organizer/dashboard" element={<OrganizerDashboard />} />
+                            <Route path="/organizer/scanners" element={<GateScanners />} />
                             <Route path="/organizer/checkin" element={<CheckIn />} />
+                        </Route>
+
+                        {/* Gate Scanner Routes */}
+                        <Route element={
+                            <ProtectedRoute><AppLayout /></ProtectedRoute>
+                        }>
+                            <Route path="/scanner" element={<ScannerDashboard />} />
+                        </Route>
+
+                        <Route element={
+                            <ProtectedRoute allow={(u, auth) => ['organizer', 'admin', 'super_admin'].includes(u.role) || auth.hasActiveScanner}>
+                                <AppLayout />
+                            </ProtectedRoute>
+                        }>
+                            <Route path="/scan" element={<CheckIn />} />
                         </Route>
 
                         {/* Default redirect */}
                         <Route path="*" element={<Navigate to="/login" replace />} />
                     </Routes>
-                </Suspense>
+                    </Suspense>
+                </ErrorBoundary>
             </AuthProvider>
         </BrowserRouter>
     );

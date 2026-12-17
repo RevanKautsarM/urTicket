@@ -27,12 +27,6 @@ class EventController extends Controller
      */
     public function store(EventRequest $request)
     {
-        \Illuminate\Support\Facades\Log::info('Event store request:', [
-            'all' => $request->all(),
-            'files' => $request->allFiles(),
-            'method' => $request->method(),
-            'content_type' => $request->header('Content-Type')
-        ]);
         $validated = $request->validated();
         
         if (empty($validated['price'])) {
@@ -82,6 +76,9 @@ class EventController extends Controller
      */
     public function show(Event $event)
     {
+        if (auth()->user()->role === 'organizer' && $event->admin_id !== auth()->id()) {
+            return response()->json(['message' => 'Akses ditolak: Anda bukan pemilik event ini.'], 403);
+        }
         return response()->json(['event' => $event->load('category', 'tiers')]);
     }
 
@@ -90,6 +87,9 @@ class EventController extends Controller
      */
     public function update(EventRequest $request, Event $event)
     {
+        if (auth()->user()->role === 'organizer' && $event->admin_id !== auth()->id()) {
+            return response()->json(['message' => 'Akses ditolak: Anda bukan pemilik event ini.'], 403);
+        }
         $validated = $request->validated();
         
         if (empty($validated['price'])) {
@@ -162,6 +162,9 @@ class EventController extends Controller
      */
     public function destroy(Event $event)
     {
+        if (auth()->user()->role === 'organizer' && $event->admin_id !== auth()->id()) {
+            return response()->json(['message' => 'Akses ditolak: Anda bukan pemilik event ini.'], 403);
+        }
         // Hapus poster dari storage
         if ($event->poster && Storage::disk('public')->exists($event->poster)) {
             Storage::disk('public')->delete($event->poster);

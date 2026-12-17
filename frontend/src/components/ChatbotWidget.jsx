@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import publicService from '../services/publicService';
+import { formatEventPrice } from '../utils/price';
+import { assetUrl } from '../utils/url';
 import { MessageSquare, X, Bot, Sparkles, ChevronRight, RefreshCw, Calendar, MapPin, Ticket, ShieldCheck, HelpCircle } from 'lucide-react';
 
 const INITIAL_MESSAGE = {
@@ -254,7 +256,7 @@ export default function ChatbotWidget() {
                                             >
                                                 <div className="w-12 h-12 rounded-xl bg-gray-900 overflow-hidden shrink-0 border border-gray-700">
                                                     {evt.poster ? (
-                                                        <img src={evt.poster?.startsWith('http') ? evt.poster : `http://localhost:8000/storage/${evt.poster}`} alt="" className="w-full h-full object-cover" />
+                                                        <img src={assetUrl(evt.poster)} alt="" className="w-full h-full object-cover" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center text-[10px] text-gray-500">No Image</div>
                                                     )}
@@ -262,7 +264,7 @@ export default function ChatbotWidget() {
                                                 <div className="flex-1 min-w-0">
                                                     <p className="text-white font-bold text-xs truncate group-hover:text-purple-300 transition-colors">{evt.title}</p>
                                                     <p className="text-purple-400 font-semibold text-xs mt-0.5">
-                                                        Rp {evt.price?.toLocaleString('id-ID')}
+                                                        {formatEventPrice(evt)}
                                                     </p>
                                                     <p className="text-gray-400 text-[10px] truncate mt-0.5">{evt.location}</p>
                                                 </div>

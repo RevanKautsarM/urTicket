@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -7,7 +7,6 @@ import { useAuth } from '../context/AuthContext';
  */
 export default function GuestLayout({ children }) {
     const { user, loading } = useAuth();
-    const navigate = useNavigate();
 
     if (loading) {
         return (
@@ -19,12 +18,13 @@ export default function GuestLayout({ children }) {
 
     // Jika sudah login, redirect ke dashboard
     if (user) {
-        if (user.role === 'admin') {
-            navigate('/admin/dashboard', { replace: true });
-        } else {
-            navigate('/dashboard', { replace: true });
+        if (user.role === 'admin' || user.role === 'super_admin') {
+            return <Navigate to="/admin/dashboard" replace />;
         }
-        return null;
+        if (user.role === 'organizer') {
+            return <Navigate to="/organizer/dashboard" replace />;
+        }
+        return <Navigate to="/" replace />;
     }
 
     return <>{children}</>;

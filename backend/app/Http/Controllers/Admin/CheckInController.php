@@ -16,8 +16,9 @@ class CheckInController extends Controller
     {
         $request->validate([
             'ticket_number' => 'required|string',
-            't'             => 'nullable|integer',
-            'token'         => 'nullable|string',
+            'event_id'      => 'nullable|integer',
+            't'             => 'required|integer',
+            'token'         => 'required|string',
         ]);
 
         return DB::transaction(function () use ($request) {
@@ -36,7 +37,7 @@ class CheckInController extends Controller
             $eventId = $ticket->order->event_id;
 
             if ($user->role === 'organizer') {
-                if ($ticket->order->event->admin_id !== $user->admin_id) {
+                if ($ticket->order->event->admin_id !== $user->id) {
                     return response()->json([
                         'message' => 'Akses ditolak: Anda bukan organizer dari event ini.'
                     ], 403);
@@ -55,41 +56,39 @@ class CheckInController extends Controller
                 }
             }
 
+            if ($request->filled('event_id') && (int) $request->event_id !== (int) $eventId) {
+                return response()->json([
+                    'message' => 'QR Code tidak sesuai dengan event ini.'
+                ], 403);
+            }
+
             if ($ticket->order->status !== 'paid') {
                 return response()->json([
                     'message' => 'Tiket belum dibayar dan tidak dapat digunakan untuk check-in.'
                 ], 403);
             }
 
-            // Validasi TOTP Dynamic QR token (wajib untuk scan QR, toleransi ±1 interval = ±30 detik)
-            if (!$request->boolean('manual')) {
-                if (!$request->filled('t') || !$request->filled('token')) {
-                    return response()->json([
-                        'message' => 'Token Dynamic QR tidak ditemukan. Gunakan QR Code resmi dari aplikasi.'
-                    ], 403);
-                }
+            // Validasi TOTP Dynamic QR token (wajib, toleransi ±1 interval = ±30 detik)
+            $currentWindow = \App\Services\TotpService::getCurrentWindow(30);
+            $scannedWindow = (int) $request->t;
 
-                $currentWindow = \App\Services\TotpService::getCurrentWindow(30);
-                $scannedWindow = (int) $request->t;
+            if (abs($currentWindow - $scannedWindow) > 1) {
+                return response()->json([
+                    'message' => 'QR Code sudah kedaluwarsa. Minta pengunjung menunggu QR Code refresh.'
+                ], 403);
+            }
 
-                if (abs($currentWindow - $scannedWindow) > 1) {
-                    return response()->json([
-                        'message' => 'QR Code sudah kedaluwarsa. Minta pengunjung menunggu QR Code refresh.'
-                    ], 403);
-                }
+            if (empty($ticket->secret_key)) {
+                return response()->json([
+                    'message' => 'Tiket tidak memiliki secret key yang valid.'
+                ], 403);
+            }
 
-                if (empty($ticket->secret_key)) {
-                    return response()->json([
-                        'message' => 'Tiket tidak memiliki secret key yang valid.'
-                    ], 403);
-                }
-
-                $expectedToken = \App\Services\TotpService::generateToken($ticket->secret_key, $scannedWindow);
-                if (!hash_equals($expectedToken, (string) $request->token)) {
-                    return response()->json([
-                        'message' => 'QR Code tidak valid atau telah dimodifikasi.'
-                    ], 403);
-                }
+            $expectedToken = \App\Services\TotpService::generateToken($ticket->secret_key, $scannedWindow);
+            if (!hash_equals($expectedToken, (string) $request->token)) {
+                return response()->json([
+                    'message' => 'QR Code tidak valid atau telah dimodifikasi.'
+                ], 403);
             }
 
             if ($ticket->status === 'used') {

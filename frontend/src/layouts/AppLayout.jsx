@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { LayoutDashboard, Calendar, ScanLine, Ticket, LogIn, Menu, X, Search, Grid, Music, Mic2, Users, Star, Music4 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
-import { getStorageUrl } from '../services/api';
+import Avatar from '../components/Avatar';
 import ChatbotWidget from '../components/ChatbotWidget';
 
 const CATEGORIES = [
@@ -15,7 +15,7 @@ const CATEGORIES = [
 ];
 
 export default function AppLayout() {
-    const { user, loading } = useAuth();
+    const { user, hasActiveScanner } = useAuth();
     const { theme } = useTheme();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -44,9 +44,9 @@ export default function AppLayout() {
     const handleSearch = (e) => {
         e.preventDefault();
         if (search.trim()) {
-            navigate(`/?search=${encodeURIComponent(search)}`);
+            navigate(`/events?search=${encodeURIComponent(search.trim())}`);
         } else {
-            navigate(`/`);
+            navigate(`/events`);
         }
     };
 
@@ -83,7 +83,7 @@ export default function AppLayout() {
                                         return (
                                             <Link 
                                                 key={idx} 
-                                                to={`/?category=${encodeURIComponent(cat.name)}`}
+                                                to={`/events?category=${encodeURIComponent(cat.name)}`}
                                                 onClick={() => setKategoriOpen(false)}
                                                 className="flex items-center gap-3 p-3 rounded-xl transition-colors group hover:bg-[var(--color-primary)]"
                                                 style={{ color: 'var(--text-secondary)' }}
@@ -128,7 +128,16 @@ export default function AppLayout() {
                         {/* 4. Right Menu */}
                         <div className="flex items-center gap-4 ml-auto shrink-0">
                             {isOrganizer && (
-                                <Link to="/organizer/dashboard" className="hidden lg:flex text-sm font-semibold hover:opacity-80" style={{ color: 'var(--text-secondary)' }}>Dashboard Organizer</Link>
+                                <>
+                                    <Link to="/organizer/dashboard" className="hidden lg:flex text-sm font-semibold hover:opacity-80" style={{ color: 'var(--text-secondary)' }}>Dashboard Organizer</Link>
+                                    <Link to="/organizer/scanners" className="hidden lg:flex text-sm font-semibold hover:opacity-80" style={{ color: 'var(--text-secondary)' }}>Kelola Scanner</Link>
+                                </>
+                            )}
+
+                            {(isOrganizer || hasActiveScanner) && (
+                                <Link to="/scan" className="hidden lg:flex items-center gap-1.5 text-sm font-semibold hover:opacity-80" style={{ color: 'var(--color-primary)' }}>
+                                    <ScanLine size={16} /> Scan Tiket
+                                </Link>
                             )}
 
                             {user && !isAdmin && (
@@ -139,20 +148,7 @@ export default function AppLayout() {
 
                             {user ? (
                                 <Link to="/profile" className="flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors group hover:bg-[var(--color-primary)] hover:border-transparent" style={{ borderColor: 'var(--border-color)' }}>
-                                    <div className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center shrink-0" style={{ backgroundColor: 'var(--color-primary-light)' }}>
-                                        {user?.avatar && !avatarError ? (
-                                            <img
-                                                src={getStorageUrl(user.avatar)}
-                                                alt={user.name || 'Avatar'}
-                                                onError={() => setAvatarError(true)}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        ) : (
-                                            <span className="text-xs font-bold" style={{ color: 'var(--color-primary)' }}>
-                                                {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <Avatar src={user?.avatar_url || user?.avatar} name={user?.name} size="sm" />
                                     <span className="text-sm font-semibold hidden sm:block group-hover:text-white max-w-[110px] truncate" style={{ color: 'var(--text-primary)' }}>
                                         {user?.name?.split(' ')[0] || 'Akun'}
                                     </span>

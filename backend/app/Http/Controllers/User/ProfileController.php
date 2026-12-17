@@ -18,16 +18,12 @@ class ProfileController extends Controller
         ]);
 
         if ($request->hasFile('avatar')) {
-            if ($user->avatar && str_starts_with($user->avatar, 'avatars/')) {
+            if ($user->avatar && !str_starts_with($user->avatar, 'http') && Storage::disk('public')->exists($user->avatar)) {
                 Storage::disk('public')->delete($user->avatar);
             }
-            
+
             $path = $request->file('avatar')->store('avatars', 'public');
-            // Jika avatar tersimpan dengan url lengkap dari oauth, kita perlu perhatikan itu
-            // tapi simpan di database path nya atau url nya.
-            // Biar gampang kita kembalikan path relative 'avatars/xxx.jpg' 
-            // Namun pastikan frontend membaca full URL jika http...
-            $validated['avatar'] = env('APP_URL') . '/storage/' . $path;
+            $validated['avatar'] = $path;
         }
 
         $user->update($validated);

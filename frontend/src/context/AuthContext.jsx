@@ -1,18 +1,32 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import authService from '../services/authService';
+import api from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
+    const [scannerAssignments, setScannerAssignments] = useState([]);
     const [loading, setLoading] = useState(true);
+
+    const refreshScannerAssignments = useCallback(async () => {
+        try {
+            const res = await api.get('/scanner/assignments');
+            setScannerAssignments(res.data.assignments || []);
+        } catch {
+            setScannerAssignments([]);
+        }
+    }, []);
 
     // On mount, check if a token exists and fetch user profile
     useEffect(() => {
         const token = localStorage.getItem('token');
         if (token) {
             authService.me()
-                .then(res => setUser(res.data.user))
+                .then(res => {
+                    setUser(res.data.user);
+                    refreshScannerAssignments();
+                })
                 .catch(() => {
                     localStorage.removeItem('token');
                     localStorage.removeItem('user');
@@ -32,13 +46,6 @@ export function AuthProvider({ children }) {
 
     const googleLogin = async (data) => {
         const res = await authService.googleLogin(data);
-        localStorage.setItem('token', res.data.token);
-        setUser(res.data.user);
-        return res.data;
-    };
-
-    const githubLogin = async (data) => {
-        const res = await authService.githubLogin(data);
         localStorage.setItem('token', res.data.token);
         setUser(res.data.user);
         return res.data;
@@ -68,10 +75,16 @@ export function AuthProvider({ children }) {
         }
         localStorage.removeItem('token');
         setUser(null);
+        setScannerAssignments([]);
     };
 
+    const hasActiveScanner = scannerAssignments.some(a => a.is_active);
+
     return (
-        <AuthContext.Provider value={{ user, setUser, login, register, registerAdmin, googleLogin, githubLogin, logout, loading }}>
+        <AuthContext.Provider value={{
+            user, setUser, login, register, registerAdmin, googleLogin, logout, loading,
+            scannerAssignments, hasActiveScanner, refreshScannerAssignments,
+        }}>
             {children}
         </AuthContext.Provider>
     );

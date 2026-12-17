@@ -45,6 +45,7 @@ export default function CheckIn() {
                 if (parsed.ticket_number) {
                     processTicket({
                         ticket_number: parsed.ticket_number,
+                        event_id: parsed.event_id,
                         t: parsed.t,
                         token: parsed.token,
                     });

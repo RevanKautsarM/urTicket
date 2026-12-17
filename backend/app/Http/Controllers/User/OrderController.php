@@ -25,7 +25,8 @@ class OrderController extends Controller
         $quantity = $validated['quantity'];
         $ticketTierId = $validated['ticket_tier_id'] ?? null;
 
-        // Business Rule: Satu user hanya boleh memiliki maksimal SATU order aktif/paid (VIP/Regular/dll) untuk setiap event.
+        // [CATATAN AUDIT] Aturan existing: satu user maksimal 1 order aktif/paid per event.
+        // Dipertahankan sesuai instruksi; beri tahu jika ingin diubah.
         $existingOrder = Order::where('user_id', $user->id)
             ->where('event_id', $eventId)
             ->whereIn('status', ['pending', 'paid'])
@@ -40,7 +41,18 @@ class OrderController extends Controller
         try {
             DB::beginTransaction();
 
+            self::expireStalePendingOrders();
+
             $event = Event::where('id', $eventId)->lockForUpdate()->first();
+            if (!$event || $event->status !== 'published') {
+                DB::rollBack();
+                return response()->json(['message' => 'Event tidak tersedia untuk pemesanan.'], 422);
+            }
+
+            if ($event->date && \Carbon\Carbon::parse($event->date)->isPast()) {
+                DB::rollBack();
+                return response()->json(['message' => 'Event sudah melewati tanggal pelaksanaan.'], 422);
+            }
 
             $seatIds = $validated['seat_ids'] ?? [];
 
@@ -147,10 +159,35 @@ class OrderController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            \Illuminate\Support\Facades\Log::error('Order store error: ' . $e->getMessage());
             return response()->json([
                 'message' => 'Terjadi kesalahan sistem saat memproses pesanan Anda.',
-                'error'   => $e->getMessage()
             ], 500);
+        }
+    }
+
+    /**
+     * Batalkan order pending yang sudah lebih dari 15 menit dan kembalikan kuota + kursi.
+     */
+    public static function expireStalePendingOrders(): void
+    {
+        $staleOrders = Order::where('status', 'pending')
+            ->where('created_at', '<', now()->subMinutes(15))
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($staleOrders as $stale) {
+            $stale->update(['status' => 'cancelled']);
+            if ($stale->ticket_tier_id) {
+                TicketTier::where('id', $stale->ticket_tier_id)->increment('quota', $stale->quantity);
+            } else {
+                Event::where('id', $stale->event_id)->increment('quota', $stale->quantity);
+            }
+            \App\Models\EventSeat::where('order_id', $stale->id)->update([
+                'status'   => 'available',
+                'order_id' => null,
+                'user_id'  => null,
+            ]);
         }
     }
 

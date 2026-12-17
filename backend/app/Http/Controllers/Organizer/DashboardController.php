@@ -11,22 +11,22 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        // For now, return active events (e.g. today or upcoming)
-        $activeEvents = Event::where('status', 'published')
-            ->whereDate('date', '>=', now()->subDays(1)) // Termasuk event hari ini/kemarin
+        $user = auth()->user();
+        $eventIds = Event::where('admin_id', $user->id)->pluck('id');
+
+        $activeEvents = Event::where('admin_id', $user->id)
+            ->where('status', 'published')
+            ->whereDate('date', '>=', now()->subDays(1))
             ->orderBy('date', 'asc')
             ->take(5)
             ->get(['id', 'title', 'date', 'location', 'poster']);
 
-        // Stats (simplified, total tickets checked in globally)
-        $totalCheckedIn = Ticket::where('status', 'used')->count();
+        $totalCheckedIn = Ticket::whereHas('order', fn($q) => $q->whereIn('event_id', $eventIds))
+            ->where('status', 'used')
+            ->count();
 
-        $paidOrdersQuery = \App\Models\Order::where('status', 'paid');
-        $user = auth()->user();
-        if ($user && $user->admin_id) {
-            $eventIds = Event::where('admin_id', $user->admin_id)->pluck('id');
-            $paidOrdersQuery->whereIn('event_id', $eventIds);
-        }
+        $paidOrdersQuery = \App\Models\Order::where('status', 'paid')
+            ->whereIn('event_id', $eventIds);
 
         $totalTicketsSold = (int) (clone $paidOrdersQuery)->sum('quantity');
         $totalSales       = (float) (clone $paidOrdersQuery)->sum('total_price');

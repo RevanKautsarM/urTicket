@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import publicService from '../../services/publicService';
 import orderService from '../../services/orderService';
 import api from '../../services/api';
+import { assetUrl } from '../../utils/url';
 import { ArrowLeft, CreditCard, Crown, Star, Zap, Ticket, Minus, Plus, MapPin, Calendar } from 'lucide-react';
 
 const TIER_STYLES = {
@@ -303,7 +304,7 @@ export default function Checkout() {
     }
 
     const hasTiers   = event.tiers && event.tiers.length > 0;
-    const posterSrc  = event.poster?.startsWith('http') ? event.poster : `http://localhost:8000/storage/${event.poster}`;
+    const posterSrc  = assetUrl(event.poster);
     const unitPrice  = selectedSeats.length > 0
         ? (selectedSeats.reduce((s, seat) => s + (seat.tier?.price || selectedTier?.price || event.price || 0), 0) / selectedSeats.length)
         : (selectedTier ? selectedTier.price : (event.price || 0));
