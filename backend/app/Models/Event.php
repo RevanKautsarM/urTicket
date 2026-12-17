@@ -30,24 +30,27 @@ class Event extends Model
         if (empty($this->date)) {
             return 'Incomplete';
         }
+        if ($this->status === 'completed') {
+            return 'Ended';
+        }
+
         $now = now('Asia/Jakarta');
         $rawDate = $this->getRawOriginal('date') ?? $this->date;
         $start = \Carbon\Carbon::parse($rawDate, 'Asia/Jakarta')->setTimezone('Asia/Jakarta');
 
-        if (!empty($this->end_date)) {
-            $endRaw = $this->end_date . (!empty($this->end_time) ? ' ' . $this->end_time : ' 23:59:59');
-            $end = \Carbon\Carbon::parse($endRaw, 'Asia/Jakarta')->setTimezone('Asia/Jakarta');
-        } else {
-            $end = $start->copy()->endOfDay();
-        }
-
         if ($now->lt($start)) {
             return 'Upcoming';
         }
-        if ($now->lt($end)) {
-            return 'Ongoing';
+
+        if (!empty($this->end_date)) {
+            $endRaw = $this->end_date . (!empty($this->end_time) ? ' ' . $this->end_time : ' 23:59:59');
+            $end = \Carbon\Carbon::parse($endRaw, 'Asia/Jakarta')->setTimezone('Asia/Jakarta');
+            if ($now->gte($end)) {
+                return 'Ended';
+            }
         }
-        return 'Ended';
+
+        return 'Ongoing';
     }
 
     public function getIsScannerActiveAttribute(): bool
