@@ -8,7 +8,7 @@ class EventTeamMember extends Model
 {
     protected $fillable = [
         'event_id', 'user_id', 'permissions', 'invitation_status',
-        'granted_by', 'start_time', 'expiration_time', 'revoked_at',
+        'granted_by', 'start_time', 'expiration_time', 'revoked_at', 'read_at',
     ];
 
     protected $casts = [
@@ -16,6 +16,7 @@ class EventTeamMember extends Model
         'start_time' => 'datetime',
         'expiration_time' => 'datetime',
         'revoked_at' => 'datetime',
+        'read_at' => 'datetime',
     ];
 
     public function event()

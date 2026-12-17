@@ -8,8 +8,9 @@ import orderService from '../../services/orderService';
 import {
     LayoutGrid, User, ShieldCheck, Receipt, Settings, Ticket,
     LogOut, Sun, Moon, Camera, Loader2, CheckCircle2, AlertCircle,
-    ArrowRight, Edit2
+    ArrowRight, Edit2, Inbox, Calendar, MapPin, Check, X
 } from 'lucide-react';
+import { assetUrl } from '../../utils/url';
 
 const MENU_ITEMS = [
     { key: 'overview', label: 'Ringkasan', icon: LayoutGrid },
@@ -17,10 +18,11 @@ const MENU_ITEMS = [
     { key: 'security', label: 'Keamanan Akun', icon: ShieldCheck },
     { key: 'transactions', label: 'Riwayat Transaksi', icon: Receipt },
     { key: 'preferences', label: 'Preferensi', icon: Settings },
+    { key: 'inbox', label: 'Kotak Masuk', icon: Inbox },
 ];
 
 export default function Profile() {
-    const { user, logout, setUser } = useAuth();
+    const { user, logout, setUser, scannerAssignments, refreshScannerAssignments } = useAuth();
     const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
 
@@ -29,6 +31,10 @@ export default function Profile() {
     const [orders, setOrders] = useState([]);
     const [loadingData, setLoadingData] = useState(true);
     const [txFilter, setTxFilter] = useState('all');
+    const [inboxTab, setInboxTab] = useState('all');
+    const [selectedMessage, setSelectedMessage] = useState(null);
+    const [inboxBusy, setInboxBusy] = useState(false);
+    const [inboxFeedback, setInboxFeedback] = useState({ type: '', message: '' });
 
     // Edit Profile state
     const [isEditing, setIsEditing] = useState(false);
@@ -41,6 +47,12 @@ export default function Profile() {
     useEffect(() => {
         if (user?.name) setName(user.name);
     }, [user]);
+
+    useEffect(() => {
+        if (activeTab === 'inbox') {
+            refreshScannerAssignments();
+        }
+    }, [activeTab, refreshScannerAssignments]);
 
     useEffect(() => {
         setLoadingData(true);
@@ -108,7 +120,50 @@ export default function Profile() {
         .join('')
         .toUpperCase();
 
+    const unreadCount = (scannerAssignments || []).filter(m => !m.is_read).length;
+
+    const handleOpenMessage = async (msg) => {
+        setSelectedMessage(msg);
+        setInboxFeedback({ type: '', message: '' });
+        if (!msg.is_read) {
+            try {
+                await api.post(`/scanner/assignments/${msg.id}/read`);
+                await refreshScannerAssignments();
+            } catch {
+                // ignore
+            }
+        }
+    };
+
+    const handleRespondInvitation = async (id, action) => {
+        const confirmText = action === 'accept'
+            ? 'Apakah Anda yakin ingin menerima undangan menjadi Gate Scanner?'
+            : 'Apakah Anda yakin ingin menolak undangan ini?';
+        if (!window.confirm(confirmText)) return;
+
+        setInboxBusy(true);
+        setInboxFeedback({ type: '', message: '' });
+        try {
+            const res = await api.post(`/scanner/assignments/${id}/${action}`);
+            await refreshScannerAssignments();
+            setSelectedMessage(prev => prev ? {
+                ...prev,
+                invitation_status: action === 'accept' ? 'accepted' : 'rejected',
+                access_status: action === 'accept' ? 'accepted' : 'rejected',
+            } : null);
+            setInboxFeedback({ type: 'success', message: res.data.message });
+        } catch (err) {
+            setInboxFeedback({ type: 'error', message: err.response?.data?.message || 'Gagal memproses undangan.' });
+        } finally {
+            setInboxBusy(false);
+        }
+    };
+
     const filteredOrders = orders.filter(o => (txFilter === 'all' ? true : o.status === txFilter));
+    const filteredInbox = (scannerAssignments || []).filter(m => {
+        if (inboxTab === 'unread') return !m.is_read;
+        return true;
+    });
 
     return (
         <div className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -152,7 +207,12 @@ export default function Profile() {
                                         }}
                                     >
                                         <Icon size={17} />
-                                        <span>{item.label}</span>
+                                        <span className="flex-1">{item.label}</span>
+                                        {item.key === 'inbox' && unreadCount > 0 && (
+                                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: 'var(--color-primary)' }}>
+                                                {unreadCount}
+                                            </span>
+                                        )}
                                     </button>
                                 );
                             })}
@@ -456,9 +516,196 @@ export default function Profile() {
                                 </div>
                             </div>
                         )}
+
+                        {/* 6. KOTAK MASUK */}
+                        {activeTab === 'inbox' && (
+                            <div className="space-y-6">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div>
+                                        <h2 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Kotak Masuk</h2>
+                                        <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                                            Lihat undangan dan pemberitahuan akun Anda ({unreadCount} belum dibaca).
+                                        </p>
+                                    </div>
+                                    <button
+                                        onClick={() => refreshScannerAssignments()}
+                                        className="px-3.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer shrink-0"
+                                        style={{ borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
+                                    >
+                                        Muat Ulang
+                                    </button>
+                                </div>
+
+                                {/* Tabs */}
+                                <div className="flex items-center gap-2">
+                                    {[
+                                        { key: 'all', label: `Semua (${(scannerAssignments || []).length})` },
+                                        { key: 'unread', label: `Belum Dibaca (${unreadCount})` },
+                                        { key: 'invitations', label: `Undangan (${(scannerAssignments || []).length})` },
+                                    ].map(t => (
+                                        <button
+                                            key={t.key}
+                                            onClick={() => setInboxTab(t.key)}
+                                            className="px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer"
+                                            style={{
+                                                backgroundColor: inboxTab === t.key ? 'var(--color-primary)' : 'var(--bg-base)',
+                                                borderColor: inboxTab === t.key ? 'var(--color-primary)' : 'var(--border-color)',
+                                                color: inboxTab === t.key ? '#FFFFFF' : 'var(--text-secondary)',
+                                            }}
+                                        >
+                                            {t.label}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                {filteredInbox.length === 0 ? (
+                                    <div className="rounded-xl border p-12 text-center space-y-2" style={{ borderColor: 'var(--border-soft)' }}>
+                                        <Inbox size={36} className="mx-auto" style={{ color: 'var(--text-muted)' }} />
+                                        <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>Belum ada pesan.</p>
+                                        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                            Undangan dan pemberitahuan dari urTicket akan muncul di sini.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2.5">
+                                        {filteredInbox.map(msg => (
+                                            <button
+                                                key={msg.id}
+                                                type="button"
+                                                onClick={() => handleOpenMessage(msg)}
+                                                className="w-full text-left rounded-xl border p-4 flex items-start justify-between gap-3 hover:opacity-90 cursor-pointer"
+                                                style={{
+                                                    backgroundColor: msg.is_read ? 'var(--bg-base)' : 'var(--color-primary-light)',
+                                                    borderColor: msg.is_read ? 'var(--border-soft)' : 'var(--color-primary)',
+                                                }}
+                                            >
+                                                <div className="flex items-start gap-3 min-w-0">
+                                                    <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-white font-bold text-xs"
+                                                        style={{ backgroundColor: 'var(--color-primary)' }}>
+                                                        {(msg.granter_name || 'O').charAt(0).toUpperCase()}
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2">
+                                                            {!msg.is_read && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: 'var(--color-primary)' }} />}
+                                                            <p className="font-bold text-sm truncate" style={{ color: 'var(--text-primary)' }}>
+                                                                Undangan Menjadi Gate Scanner
+                                                            </p>
+                                                        </div>
+                                                        <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+                                                            {msg.granter_name || 'Organizer'} mengundang Anda untuk event <strong>{msg.event?.title}</strong>
+                                                        </p>
+                                                        <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                                                            {msg.created_at ? new Date(msg.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${msg.access_status === 'accepted' ? 'bg-emerald-500/15 text-emerald-500' : msg.access_status === 'pending' ? 'bg-amber-500/15 text-amber-500' : 'bg-red-500/15 text-red-500'}`}>
+                                                    {msg.access_status}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </main>
             </div>
+
+            {/* Modal Detail Undangan Gate Scanner */}
+            {selectedMessage && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div className="w-full max-w-lg rounded-2xl border p-6 relative space-y-4"
+                        style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
+                        <button
+                            onClick={() => setSelectedMessage(null)}
+                            className="absolute top-4 right-4 p-1.5 rounded-lg hover:opacity-70 cursor-pointer"
+                            style={{ color: 'var(--text-secondary)' }}
+                        >
+                            <X size={18} />
+                        </button>
+
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--color-primary)' }}>
+                                Undangan Menjadi Gate Scanner
+                            </p>
+                            <h3 className="text-lg font-bold mt-1" style={{ color: 'var(--text-primary)' }}>
+                                {selectedMessage.event?.title}
+                            </h3>
+                            <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                                Dari: <strong>{selectedMessage.granter_name || 'Organizer'}</strong>
+                            </p>
+                        </div>
+
+                        {selectedMessage.event?.poster && (
+                            <div className="aspect-[16/9] w-full rounded-xl overflow-hidden" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                                <img src={assetUrl(selectedMessage.event.poster)} alt={selectedMessage.event.title} className="w-full h-full object-cover" />
+                            </div>
+                        )}
+
+                        <div className="space-y-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                            {selectedMessage.event?.date && (
+                                <p className="flex items-center gap-2">
+                                    <Calendar size={14} style={{ color: 'var(--color-primary)' }} />
+                                    <span>{new Date(selectedMessage.event.date).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                                </p>
+                            )}
+                            {selectedMessage.event?.location && (
+                                <p className="flex items-center gap-2">
+                                    <MapPin size={14} style={{ color: 'var(--color-primary)' }} />
+                                    <span>{selectedMessage.event.location}</span>
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="p-3 rounded-xl text-xs" style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-secondary)' }}>
+                            Tugas Gate Scanner: memindai QR Code tiket pengunjung pada event ini saat check-in di lokasi acara.
+                        </div>
+
+                        {inboxFeedback.message && (
+                            <div className={`p-3 rounded-xl text-xs font-medium border ${inboxFeedback.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500' : 'bg-red-500/10 border-red-500/30 text-red-500'}`}>
+                                {inboxFeedback.message}
+                            </div>
+                        )}
+
+                        {selectedMessage.access_status === 'pending' ? (
+                            <div className="flex gap-3 pt-2">
+                                <button
+                                    onClick={() => handleRespondInvitation(selectedMessage.id, 'reject')}
+                                    disabled={inboxBusy}
+                                    className="flex-1 py-2.5 rounded-xl text-xs font-semibold border text-red-500 border-red-500/30 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                >
+                                    <X size={14} /> Tolak Undangan
+                                </button>
+                                <button
+                                    onClick={() => handleRespondInvitation(selectedMessage.id, 'accept')}
+                                    disabled={inboxBusy}
+                                    className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                    style={{ backgroundColor: 'var(--color-primary)' }}
+                                >
+                                    <Check size={14} /> Terima Undangan
+                                </button>
+                            </div>
+                        ) : selectedMessage.access_status === 'accepted' ? (
+                            <div className="pt-2 flex items-center justify-between gap-3">
+                                <span className="text-xs font-bold text-emerald-500 uppercase">Status: Diterima</span>
+                                <Link
+                                    to="/scanner"
+                                    onClick={() => setSelectedMessage(null)}
+                                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white"
+                                    style={{ backgroundColor: 'var(--color-primary)' }}
+                                >
+                                    Buka Dashboard Scanner
+                                </Link>
+                            </div>
+                        ) : (
+                            <div className="pt-2 text-xs font-bold text-red-500 uppercase">
+                                Status: {selectedMessage.access_status === 'rejected' ? 'Ditolak' : selectedMessage.access_status === 'revoked' ? 'Dicabut' : 'Kedaluwarsa'}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

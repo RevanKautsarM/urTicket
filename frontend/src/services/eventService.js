@@ -1,23 +1,20 @@
 import api from './api';
 
 const eventService = {
-    // Admin CRUD
-    getAllAdmin: () => api.get('/admin/events'),
-    getAdmin: (id) => api.get(`/admin/events/${id}`),
-    createAdmin: (data) => api.post('/admin/events', data, {
+    getAllAdmin: (scope = 'admin') => api.get(`/${scope}/events`),
+    getAdmin: (id, scope = 'admin') => api.get(`/${scope}/events/${id}`),
+    createAdmin: (data, scope = 'admin') => api.post(`/${scope}/events`, data, {
         headers: { 'Content-Type': undefined }
     }),
-    updateAdmin: (id, data) => {
-        // Karena HTML form multipart kadang bermasalah dengan metode PUT, Laravel menyarankan method POST dengan tambahan _method=PUT
+    updateAdmin: (id, data, scope = 'admin') => {
         data.append('_method', 'PUT');
-        return api.post(`/admin/events/${id}`, data, {
+        return api.post(`/${scope}/events/${id}`, data, {
             headers: { 'Content-Type': undefined }
         });
     },
-    deleteAdmin: (id) => api.delete(`/admin/events/${id}`),
+    deleteAdmin: (id, scope = 'admin') => api.delete(`/${scope}/events/${id}`),
 
-    // Public / User
-    getCategories: () => api.get('/admin/categories'),
+    getCategories: () => api.get('/categories'),
 };
 
 export default eventService;

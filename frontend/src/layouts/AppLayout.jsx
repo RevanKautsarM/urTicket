@@ -15,7 +15,7 @@ const CATEGORIES = [
 ];
 
 export default function AppLayout() {
-    const { user, hasActiveScanner } = useAuth();
+    const { user, hasActiveScanner, pendingScannerCount, scannerAssignments } = useAuth();
     const { theme } = useTheme();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -137,6 +137,17 @@ export default function AppLayout() {
                             {(isOrganizer || hasActiveScanner) && (
                                 <Link to="/scan" className="hidden lg:flex items-center gap-1.5 text-sm font-semibold hover:opacity-80" style={{ color: 'var(--color-primary)' }}>
                                     <ScanLine size={16} /> Scan Tiket
+                                </Link>
+                            )}
+
+                            {user && !isAdmin && (pendingScannerCount > 0 || scannerAssignments?.length > 0) && (
+                                <Link to="/scanner" className="hidden lg:flex items-center gap-1.5 text-sm font-semibold hover:opacity-80" style={{ color: 'var(--text-primary)' }}>
+                                    <span>Tugas Scanner</span>
+                                    {pendingScannerCount > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: 'var(--color-primary)' }}>
+                                            {pendingScannerCount}
+                                        </span>
+                                    )}
                                 </Link>
                             )}
 

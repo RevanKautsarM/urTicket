@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
 import eventService from '../../../services/eventService';
 
-export default function EventList() {
+export default function EventList({ scope = 'admin' }) {
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -13,7 +13,7 @@ export default function EventList() {
 
     const fetchEvents = async () => {
         try {
-            const res = await eventService.getAllAdmin();
+            const res = await eventService.getAllAdmin(scope);
             setEvents(res.data.events);
         } catch (error) {
             console.error('Failed to fetch events', error);
@@ -25,7 +25,7 @@ export default function EventList() {
     const handleDelete = async (id) => {
         if (!window.confirm('Yakin ingin menghapus event ini?')) return;
         try {
-            await eventService.deleteAdmin(id);
+            await eventService.deleteAdmin(id, scope);
             fetchEvents();
         } catch (error) {
             alert('Gagal menghapus konser.');
@@ -44,7 +44,7 @@ export default function EventList() {
                     <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Kelola daftar konser, harga, dan kuota tiket.</p>
                 </div>
                 <Link
-                    to="/admin/events/create"
+                    to={`/${scope}/events/create`}
                     className="flex items-center gap-2 px-4 py-2 hover:opacity-90 text-white rounded-lg transition-colors font-medium"
                     style={{ backgroundColor: 'var(--color-primary)' }}
                 >
@@ -123,7 +123,7 @@ export default function EventList() {
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex justify-end gap-3">
-                                                <Link to={`/admin/events/${event.id}/edit`} className="text-[var(--text-secondary)] hover:text-blue-400 transition-colors">
+                                                <Link to={`/${scope}/events/${event.id}/edit`} className="text-[var(--text-secondary)] hover:text-blue-400 transition-colors">
                                                     <Edit2 size={18} />
                                                 </Link>
                                                 <button onClick={() => handleDelete(event.id)} className="text-[var(--text-secondary)] hover:text-red-400 transition-colors">

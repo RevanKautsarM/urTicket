@@ -99,14 +99,25 @@ export default function ScannerDashboard() {
                                             <p className="font-bold text-base" style={{ color: 'var(--text-primary)' }}>{item.event?.title}</p>
                                             {item.event?.date && (
                                                 <p className="text-xs flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
-                                                    <Calendar size={13} /> {new Date(item.event.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                    <Calendar size={13} /> {new Date(item.event.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} WIB
                                                 </p>
                                             )}
-                                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${item.is_active ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
-                                                {item.is_active ? 'Aktif' : 'Menunggu Waktu Mulai'}
-                                            </span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${item.event?.is_scanner_active ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
+                                                    {item.event?.operational_status || 'Upcoming'}
+                                                </span>
+                                            </div>
+                                            {!item.event?.is_scanner_active && (
+                                                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                                                    {item.event?.operational_status === 'Ended'
+                                                        ? 'Event telah berakhir. Pemindaian tiket sudah tidak tersedia.'
+                                                        : item.event?.status === 'cancelled'
+                                                            ? 'Event dibatalkan.'
+                                                            : `Event belum dimulai. Gate Scanner akan tersedia pada ${item.event?.date ? new Date(item.event.date).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'} WIB.`}
+                                                </p>
+                                            )}
                                         </div>
-                                        {item.is_active && (
+                                        {item.is_active && item.event?.is_scanner_active && (
                                             <Link
                                                 to="/scan"
                                                 className="w-full py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-2"

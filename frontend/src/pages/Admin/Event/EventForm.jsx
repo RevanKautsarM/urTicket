@@ -20,7 +20,7 @@ const formatRupiah = (n) => {
     return `${num}`;
 };
 
-export default function EventForm() {
+export default function EventForm({ scope = 'admin' }) {
     const { id } = useParams();
     const navigate = useNavigate();
     const isEdit = Boolean(id);
@@ -36,6 +36,7 @@ export default function EventForm() {
         description: '',
         date: '',
         location: '',
+        google_maps_url: '',
         latitude: '',
         longitude: '',
         price: '',
@@ -62,7 +63,7 @@ export default function EventForm() {
 
     const fetchEvent = async () => {
         try {
-            const res = await eventService.getAdmin(id);
+            const res = await eventService.getAdmin(id, scope);
             const evt = res.data.event;
             setForm({
                 title: evt.title,
@@ -70,6 +71,7 @@ export default function EventForm() {
                 description: evt.description,
                 date: evt.date ? evt.date.substring(0, 16) : '',
                 location: evt.location,
+                google_maps_url: evt.google_maps_url ?? '',
                 latitude: evt.latitude ?? '',
                 longitude: evt.longitude ?? '',
                 price: evt.price,
@@ -140,16 +142,16 @@ export default function EventForm() {
 
         try {
             if (isEdit) {
-                await eventService.updateAdmin(id, formData);
+                await eventService.updateAdmin(id, formData, scope);
             } else {
-                await eventService.createAdmin(formData);
+                await eventService.createAdmin(formData, scope);
             }
-            navigate('/admin/events');
+            navigate(`/${scope}/events`);
         } catch (err) {
             if (err.response?.status === 422) {
-                setErrors(err.response.data.errors);
+                setErrors(err.response.data.errors || {});
             } else {
-                alert('Terjadi kesalahan saat menyimpan data.');
+                alert(err.response?.data?.message || 'Terjadi kesalahan saat menyimpan data.');
             }
         } finally {
             setLoading(false);
@@ -202,6 +204,20 @@ export default function EventForm() {
                         <input type="text" name="location" value={form.location} onChange={handleChange}
                             className="w-full px-4 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white focus:ring-2 focus:ring-purple-500 outline-none" />
                         {errors.location && <p className="text-red-400 text-xs mt-1">{errors.location[0]}</p>}
+                        <div>
+                            <label className="block text-sm font-medium text-gray-300 mb-1">Google Maps Share Link (Opsional)</label>
+                            <input
+                                type="url"
+                                name="google_maps_url"
+                                value={form.google_maps_url}
+                                onChange={handleChange}
+                                placeholder="https://maps.app.goo.gl/..."
+                                pattern="https://(maps\.app\.goo\.gl/.+|(www\.)?google\.com/maps.*|maps\.google\.com/.*)"
+                                title="Gunakan link HTTPS Google Maps yang valid (maps.app.goo.gl, google.com/maps, atau maps.google.com)"
+                                className="w-full px-4 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white focus:ring-2 focus:ring-purple-500 outline-none"
+                            />
+                            {errors.google_maps_url && <p className="text-red-400 text-xs mt-1">{errors.google_maps_url[0]}</p>}
+                        </div>
                         <GoogleMapPicker
                             location={form.location}
                             latitude={form.latitude}

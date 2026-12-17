@@ -41,6 +41,7 @@ export function AuthProvider({ children }) {
         const res = await authService.login(credentials);
         localStorage.setItem('token', res.data.token);
         setUser(res.data.user);
+        refreshScannerAssignments();
         return res.data;
     };
 
@@ -48,6 +49,7 @@ export function AuthProvider({ children }) {
         const res = await authService.googleLogin(data);
         localStorage.setItem('token', res.data.token);
         setUser(res.data.user);
+        refreshScannerAssignments();
         return res.data;
     };
 
@@ -56,6 +58,7 @@ export function AuthProvider({ children }) {
         const res = await authService.register(data);
         localStorage.setItem('token', res.data.token);
         setUser(res.data.user);
+        refreshScannerAssignments();
         return res.data;
     };
 
@@ -79,11 +82,12 @@ export function AuthProvider({ children }) {
     };
 
     const hasActiveScanner = scannerAssignments.some(a => a.is_active);
+    const pendingScannerCount = scannerAssignments.filter(a => a.invitation_status === 'pending').length;
 
     return (
         <AuthContext.Provider value={{
             user, setUser, login, register, registerAdmin, googleLogin, logout, loading,
-            scannerAssignments, hasActiveScanner, refreshScannerAssignments,
+            scannerAssignments, hasActiveScanner, pendingScannerCount, refreshScannerAssignments,
         }}>
             {children}
         </AuthContext.Provider>

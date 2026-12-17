@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, ExternalLink } from 'lucide-react';
 
-export default function GoogleMapViewer({ location, latitude, longitude }) {
+export default function GoogleMapViewer({ location, googleMapsUrl, latitude, longitude }) {
     const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
     const mapRef = useRef(null);
     const [mapError, setMapError] = useState(false);
 
+    const isValidGoogleMapsUrl = (url) =>
+        typeof url === 'string' && /^https:\/\/(maps\.app\.goo\.gl\/.+|(www\.)?google\.com\/maps.*|maps\.google\.com\/.*)/i.test(url);
+
     const hasCoords = latitude !== null && latitude !== undefined && longitude !== null && longitude !== undefined && latitude !== '' && longitude !== '';
-    const mapsUrl = hasCoords
-        ? `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
-        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location || '')}`;
+    const mapsUrl = isValidGoogleMapsUrl(googleMapsUrl)
+        ? googleMapsUrl
+        : hasCoords
+            ? `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location || '')}`;
 
     useEffect(() => {
         if (!apiKey || !hasCoords || !mapRef.current) return;

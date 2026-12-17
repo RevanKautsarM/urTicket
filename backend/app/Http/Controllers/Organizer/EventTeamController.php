@@ -235,29 +235,51 @@ class EventTeamController extends Controller
     }
 
     /**
-     * B9: Daftar undangan pending & penugasan aktif milik pengguna yang login.
+     * Tandai undangan sebagai sudah dibaca (tanpa mengubah status undangan).
+     */
+    public function markAsRead(EventTeamMember $member)
+    {
+        if ($member->user_id !== auth()->id()) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        if ($member->read_at === null) {
+            $member->update(['read_at' => now()]);
+        }
+
+        return response()->json(['message' => 'Pesan ditandai sudah dibaca.', 'read_at' => $member->read_at]);
+    }
+
+    /**
+     * B9: Daftar undangan & penugasan milik pengguna yang login (untuk Inbox & Scanner Dashboard).
      */
     public function myAssignments()
     {
-        $rows = EventTeamMember::with(['event:id,title,date,location,poster', 'granter:id,name'])
+        $rows = EventTeamMember::with(['event:id,title,date,location,poster,status', 'granter:id,name'])
             ->where('user_id', auth()->id())
-            ->whereNull('revoked_at')
-            ->whereIn('invitation_status', ['pending', 'accepted'])
             ->latest()
             ->get()
-            ->filter(function ($m) {
-                return !$m->expiration_time || now()->lte($m->expiration_time);
-            })
             ->map(function ($m) {
+                $accessStatus = $m->invitation_status;
+                if ($m->revoked_at !== null) {
+                    $accessStatus = 'revoked';
+                } elseif ($m->expiration_time && now()->gt($m->expiration_time)) {
+                    $accessStatus = 'expired';
+                }
+
                 return [
                     'id'                => $m->id,
                     'event_id'          => $m->event_id,
                     'event'             => $m->event,
                     'granter_name'      => $m->granter?->name,
                     'invitation_status' => $m->invitation_status,
+                    'access_status'     => $accessStatus,
                     'permissions'       => $m->permissions ?? ['scan_tickets'],
                     'start_time'        => $m->start_time,
                     'expiration_time'   => $m->expiration_time,
+                    'read_at'           => $m->read_at,
+                    'is_read'           => $m->read_at !== null,
+                    'created_at'        => $m->created_at,
                     'is_active'         => $m->isCurrentlyActive(),
                 ];
             })

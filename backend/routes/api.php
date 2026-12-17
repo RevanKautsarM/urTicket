@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\AuthController;
 |--------------------------------------------------------------------------
 */
 Route::get('/events', [\App\Http\Controllers\User\EventController::class, 'index']);
+Route::get('/categories', [\App\Http\Controllers\Admin\CategoryController::class, 'index']);
 Route::post('/midtrans/webhook', [\App\Http\Controllers\User\PaymentController::class, 'midtransWebhook']);
 Route::get('/events/latest', [\App\Http\Controllers\User\EventController::class, 'latest']);
 Route::get('/events/popular', [\App\Http\Controllers\User\EventController::class, 'popular']);
@@ -52,6 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Gate Scanner assignments & Check-in (authorization enforced in controller)
     Route::get('/scanner/assignments', [\App\Http\Controllers\Organizer\EventTeamController::class, 'myAssignments']);
+    Route::post('/scanner/assignments/{member}/read', [\App\Http\Controllers\Organizer\EventTeamController::class, 'markAsRead']);
     Route::post('/scanner/assignments/{member}/accept', [\App\Http\Controllers\Organizer\EventTeamController::class, 'accept']);
     Route::post('/scanner/assignments/{member}/reject', [\App\Http\Controllers\Organizer\EventTeamController::class, 'reject']);
     Route::post('/organizer/checkin', [\App\Http\Controllers\Admin\CheckInController::class, 'scan']);

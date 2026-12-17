@@ -34,7 +34,34 @@ class CheckInController extends Controller
             }
 
             $user = auth()->user();
+            $event = $ticket->order->event;
             $eventId = $ticket->order->event_id;
+
+            if ($event->status !== 'published') {
+                return response()->json([
+                    'message' => $event->status === 'cancelled'
+                        ? 'Event dibatalkan. Gate Scanner tidak dapat digunakan.'
+                        : 'Event belum dipublikasikan atau sudah ditutup.'
+                ], 403);
+            }
+
+            $opStatus = $event->operational_status;
+            if ($opStatus === 'Incomplete') {
+                return response()->json([
+                    'message' => 'Jadwal event belum lengkap. Gate Scanner tidak dapat digunakan.'
+                ], 403);
+            }
+            if ($opStatus === 'Upcoming') {
+                $startFormatted = \Carbon\Carbon::parse($event->date, 'Asia/Jakarta')->format('d M Y H:i');
+                return response()->json([
+                    'message' => "Event belum dimulai. Gate Scanner akan tersedia pada {$startFormatted} WIB."
+                ], 403);
+            }
+            if ($opStatus === 'Ended') {
+                return response()->json([
+                    'message' => 'Event telah berakhir. Pemindaian tiket sudah tidak tersedia.'
+                ], 403);
+            }
 
             if ($user->role === 'organizer') {
                 if ($ticket->order->event->admin_id !== $user->id) {

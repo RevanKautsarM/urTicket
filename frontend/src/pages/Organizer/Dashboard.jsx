@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, ScanLine, Ticket, ArrowRight, UserCircle } from 'lucide-react';
+import { Calendar, ScanLine, Ticket, Plus, Users } from 'lucide-react';
 import api from '../../services/api';
 
 export default function OrganizerDashboard() {
@@ -27,13 +27,27 @@ export default function OrganizerDashboard() {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold text-white">Organizer Dashboard</h1>
-                    <p className="text-gray-400 mt-1">Siap untuk melakukan validasi tiket hari ini?</p>
+                    <h1 className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>Organizer Dashboard</h1>
+                    <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>Kelola event, penjualan tiket, dan tim Gate Scanner Anda.</p>
                 </div>
-                <Link to="/organizer/checkin" className="flex items-center gap-2 px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold transition-all shadow-lg shadow-purple-500/30">
-                    <ScanLine size={20} />
-                    Mulai Scan QR
-                </Link>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <Link to="/organizer/events/create" className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-semibold transition-all" style={{ backgroundColor: 'var(--color-primary)' }}>
+                        <Plus size={16} />
+                        Buat Event
+                    </Link>
+                    <Link to="/organizer/events" className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+                        <Calendar size={16} />
+                        Event Saya
+                    </Link>
+                    <Link to="/organizer/scanners" className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+                        <Users size={16} />
+                        Kelola Scanner
+                    </Link>
+                    <Link to="/scan" className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border transition-all" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)', color: 'var(--color-primary)' }}>
+                        <ScanLine size={16} />
+                        Mulai Scan QR
+                    </Link>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

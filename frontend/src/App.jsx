@@ -93,6 +93,9 @@ export default function App() {
                             <ProtectedRoute role="organizer"><AppLayout /></ProtectedRoute>
                         }>
                             <Route path="/organizer/dashboard" element={<OrganizerDashboard />} />
+                            <Route path="/organizer/events" element={<EventList scope="organizer" />} />
+                            <Route path="/organizer/events/create" element={<EventForm scope="organizer" />} />
+                            <Route path="/organizer/events/:id/edit" element={<EventForm scope="organizer" />} />
                             <Route path="/organizer/scanners" element={<GateScanners />} />
                             <Route path="/organizer/checkin" element={<CheckIn />} />
                         </Route>

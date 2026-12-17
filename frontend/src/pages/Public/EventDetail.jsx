@@ -152,6 +152,7 @@ export default function EventDetail() {
                             </h3>
                             <GoogleMapViewer
                                 location={event.location}
+                                googleMapsUrl={event.google_maps_url}
                                 latitude={event.latitude}
                                 longitude={event.longitude}
                             />
