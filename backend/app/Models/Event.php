@@ -31,13 +31,20 @@ class Event extends Model
             return 'Incomplete';
         }
         $now = now('Asia/Jakarta');
-        $start = \Carbon\Carbon::parse($this->date, 'Asia/Jakarta');
-        $end = $start->copy()->addHours(6);
+        $rawDate = $this->getRawOriginal('date') ?? $this->date;
+        $start = \Carbon\Carbon::parse($rawDate, 'Asia/Jakarta')->setTimezone('Asia/Jakarta');
+
+        if (!empty($this->end_date)) {
+            $endRaw = $this->end_date . (!empty($this->end_time) ? ' ' . $this->end_time : ' 23:59:59');
+            $end = \Carbon\Carbon::parse($endRaw, 'Asia/Jakarta')->setTimezone('Asia/Jakarta');
+        } else {
+            $end = $start->copy()->endOfDay();
+        }
 
         if ($now->lt($start)) {
             return 'Upcoming';
         }
-        if ($now->lte($end)) {
+        if ($now->lt($end)) {
             return 'Ongoing';
         }
         return 'Ended';
