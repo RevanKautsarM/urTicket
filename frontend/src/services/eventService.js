@@ -5,17 +5,13 @@ const eventService = {
     getAllAdmin: () => api.get('/admin/events'),
     getAdmin: (id) => api.get(`/admin/events/${id}`),
     createAdmin: (data) => api.post('/admin/events', data, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
+        headers: { 'Content-Type': undefined }
     }),
     updateAdmin: (id, data) => {
         // Karena HTML form multipart kadang bermasalah dengan metode PUT, Laravel menyarankan method POST dengan tambahan _method=PUT
         data.append('_method', 'PUT');
         return api.post(`/admin/events/${id}`, data, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
+            headers: { 'Content-Type': undefined }
         });
     },
     deleteAdmin: (id) => api.delete(`/admin/events/${id}`),

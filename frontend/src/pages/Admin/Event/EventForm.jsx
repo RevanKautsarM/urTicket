@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import eventService from '../../../services/eventService';
+import GoogleMapPicker from '../../../components/GoogleMapPicker';
 import { Plus, Trash2, Crown, Star, Zap, Ticket } from 'lucide-react';
 
 const TIER_PRESETS = [
@@ -9,6 +10,15 @@ const TIER_PRESETS = [
     { name: 'Premium', description: 'Semua benefit VIP + merchandise eksklusif', icon: Star },
     { name: 'Early Bird', description: 'Harga spesial untuk pendaftar awal', icon: Zap },
 ];
+
+const formatRupiah = (n) => {
+    const num = Number(n);
+    if (!n || isNaN(num) || num === 0) return '';
+    if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1).replace(/\.0$/, '')}jt`;
+    if (num >= 1_000) return `${(num / 1_000).toFixed(1).replace(/\.0$/, '')}rb`;
+    return `${num}`;
+};
 
 export default function EventForm() {
     const { id } = useParams();
@@ -26,10 +36,11 @@ export default function EventForm() {
         description: '',
         date: '',
         location: '',
+        latitude: '',
+        longitude: '',
         price: '',
         quota: '',
         status: 'draft',
-        has_seat_selection: false,
         poster: null,
     });
 
@@ -59,10 +70,11 @@ export default function EventForm() {
                 description: evt.description,
                 date: evt.date ? evt.date.substring(0, 16) : '',
                 location: evt.location,
+                latitude: evt.latitude ?? '',
+                longitude: evt.longitude ?? '',
                 price: evt.price,
                 quota: evt.quota,
                 status: evt.status,
-                has_seat_selection: evt.has_seat_selection ? true : false,
                 poster: null,
             });
             // Load tiers if exist
@@ -184,30 +196,21 @@ export default function EventForm() {
                         {errors.date && <p className="text-red-400 text-xs mt-1">{errors.date[0]}</p>}
                     </div>
 
-                    {/* Lokasi */}
-                    <div className="col-span-1 md:col-span-2">
+                    {/* Lokasi & Google Maps */}
+                    <div className="col-span-1 md:col-span-2 space-y-3">
                         <label className="block text-sm font-medium text-gray-300 mb-1">Lokasi</label>
                         <input type="text" name="location" value={form.location} onChange={handleChange}
                             className="w-full px-4 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white focus:ring-2 focus:ring-purple-500 outline-none" />
                         {errors.location && <p className="text-red-400 text-xs mt-1">{errors.location[0]}</p>}
+                        <GoogleMapPicker
+                            location={form.location}
+                            latitude={form.latitude}
+                            longitude={form.longitude}
+                            onChange={(updates) => setForm(prev => ({ ...prev, ...updates }))}
+                        />
                     </div>
 
-                    {/* Seat Selection Toggle */}
-                    <div className="col-span-1 md:col-span-2">
-                        <div className="flex items-center justify-between p-4 rounded-xl bg-gray-900/50 border border-gray-700">
-                            <div>
-                                <p className="text-white font-semibold">Pemilihan Kursi</p>
-                                <p className="text-gray-400 text-sm">Aktifkan agar peserta dapat memilih kursi spesifik saat checkout.</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setForm({ ...form, has_seat_selection: !form.has_seat_selection })}
-                                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${form.has_seat_selection ? 'bg-purple-600' : 'bg-gray-600'}`}
-                            >
-                                <span className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${form.has_seat_selection ? 'translate-x-6' : 'translate-x-1'}`} />
-                            </button>
-                        </div>
-                    </div>
+
 
                     {/* Tier Toggle */}
                     <div className="col-span-1 md:col-span-2">
@@ -246,6 +249,9 @@ export default function EventForm() {
                                 <label className="block text-sm font-medium text-gray-300 mb-1">Harga (Rp)</label>
                                 <input type="number" name="price" value={form.price} onChange={handleChange}
                                     className="w-full px-4 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white focus:ring-2 focus:ring-purple-500 outline-none" />
+                                {form.price && Number(form.price) > 0 && !errors.price && (
+                                    <p className="text-purple-400 text-xs mt-1">= Rp {formatRupiah(form.price)}</p>
+                                )}
                                 {errors.price && <p className="text-red-400 text-xs mt-1">{errors.price[0]}</p>}
                             </div>
 
@@ -320,20 +326,27 @@ export default function EventForm() {
                                             <input
                                                 type="number"
                                                 value={tier.price}
+                                                min="1"
                                                 onChange={(e) => updateTier(index, 'price', e.target.value)}
                                                 placeholder="150000"
-                                                className="w-full px-3 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+                                                className={`w-full px-3 py-2 rounded-lg bg-gray-700 border text-white text-sm focus:ring-2 focus:ring-purple-500 outline-none ${errors[`tiers.${index}.price`] ? 'border-red-500' : 'border-gray-600'}`}
                                             />
+                                            {tier.price && Number(tier.price) > 0 && !errors[`tiers.${index}.price`] && (
+                                                <p className="text-purple-400 text-xs mt-1">= Rp {formatRupiah(tier.price)}</p>
+                                            )}
+                                            {errors[`tiers.${index}.price`] && <p className="text-red-400 text-xs mt-1">{errors[`tiers.${index}.price`][0]}</p>}
                                         </div>
                                         <div>
                                             <label className="block text-xs text-gray-400 mb-1">Kuota</label>
                                             <input
                                                 type="number"
                                                 value={tier.quota}
+                                                min="1"
                                                 onChange={(e) => updateTier(index, 'quota', e.target.value)}
                                                 placeholder="100"
-                                                className="w-full px-3 py-2 rounded-lg bg-gray-700 border border-gray-600 text-white text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+                                                className={`w-full px-3 py-2 rounded-lg bg-gray-700 border text-white text-sm focus:ring-2 focus:ring-purple-500 outline-none ${errors[`tiers.${index}.quota`] ? 'border-red-500' : 'border-gray-600'}`}
                                             />
+                                            {errors[`tiers.${index}.quota`] && <p className="text-red-400 text-xs mt-1">{errors[`tiers.${index}.quota`][0]}</p>}
                                         </div>
                                     </div>
                                 </div>

@@ -51,7 +51,7 @@ export default function UserList() {
     );
 
     return (
-        <div className="max-w-6xl mx-auto space-y-6">
+        <div className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>Manajemen Pengguna</h1>
@@ -72,7 +72,7 @@ export default function UserList() {
             <div className="rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
                 <div className="p-4 border-b flex items-center gap-3" style={{ borderColor: 'var(--border-soft)' }}>
                     <div className="relative flex-1 max-w-md">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" size={18} />
                         <input
                             type="text"
                             placeholder="Cari pengguna berdasarkan nama atau email..."
@@ -141,7 +141,7 @@ export default function UserList() {
                                             <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${
                                                 u.role === 'organizer' 
                                                     ? 'bg-blue-500/10 text-blue-500 border-blue-500/20' 
-                                                    : 'bg-gray-500/10 text-gray-500 border-gray-500/20'
+                                                    : 'bg-gray-500/10 text-[var(--text-muted)] border-gray-500/20'
                                             }`}>
                                                 {u.role === 'organizer' ? <Shield size={12} /> : <User size={12} />}
                                                 {u.role}

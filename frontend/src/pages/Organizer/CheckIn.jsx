@@ -17,7 +17,7 @@ export default function CheckIn() {
     const [paused, setPaused] = useState(false);
     const [manualInput, setManualInput] = useState('');
 
-    const processTicket = useCallback(async (ticketNumber) => {
+    const processTicket = useCallback(async (payload) => {
         if (status === RESULT_STATUS.LOADING || paused) return;
 
         setStatus(RESULT_STATUS.LOADING);
@@ -25,7 +25,7 @@ export default function CheckIn() {
         setTicketInfo(null);
 
         try {
-            const res = await checkInService.scanTicket(ticketNumber);
+            const res = await checkInService.scanTicket(payload);
             setStatus(RESULT_STATUS.SUCCESS);
             setMessage(res.data.message);
             setTicketInfo(res.data.ticket);
@@ -43,7 +43,11 @@ export default function CheckIn() {
             try {
                 const parsed = JSON.parse(rawValue);
                 if (parsed.ticket_number) {
-                    processTicket(parsed.ticket_number);
+                    processTicket({
+                        ticket_number: parsed.ticket_number,
+                        t: parsed.t,
+                        token: parsed.token,
+                    });
                 }
             } catch {
                 // If plain text ticket number

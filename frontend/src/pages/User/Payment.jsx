@@ -116,24 +116,24 @@ export default function Payment() {
     if (step === 'success') {
         return (
             <div className="max-w-xl mx-auto px-4 py-12">
-                <div className="bg-gray-800 rounded-3xl border border-gray-700 shadow-2xl p-8 text-center">
+                <div className="bg-[var(--bg-surface)] rounded-3xl border border-[var(--border-soft)] shadow-2xl p-8 text-center">
                     <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-green-500/20 flex items-center justify-center animate-bounce">
                         <CheckCircle size={44} className="text-green-400" />
                     </div>
                     <h1 className="text-3xl font-bold text-white mb-2">Pembayaran Berhasil!</h1>
-                    <p className="text-gray-400 mb-8">Tiket Anda telah diterbitkan. Silakan cek halaman Tiket Saya.</p>
+                    <p className="text-[var(--text-secondary)] mb-8">Tiket Anda telah diterbitkan. Silakan cek halaman Tiket Saya.</p>
 
-                    <div className="bg-gray-900/50 rounded-2xl border border-gray-700 p-6 mb-8 space-y-3 text-left">
+                    <div className="bg-[var(--bg-base)]/50 rounded-2xl border border-[var(--border-soft)] p-6 mb-8 space-y-3 text-left">
                         <div className="flex justify-between">
-                            <span className="text-gray-400 text-sm">Metode</span>
+                            <span className="text-[var(--text-secondary)] text-sm">Metode</span>
                             <span className="text-white text-sm font-semibold">{payment?.payment_method?.toUpperCase()}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-400 text-sm">Total</span>
+                            <span className="text-[var(--text-secondary)] text-sm">Total</span>
                             <span className="text-green-400 text-sm font-bold">Rp {order?.total_price?.toLocaleString('id-ID')}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-400 text-sm">Jumlah Tiket</span>
+                            <span className="text-[var(--text-secondary)] text-sm">Jumlah Tiket</span>
                             <span className="text-white text-sm font-semibold">{tickets.length} tiket</span>
                         </div>
                     </div>
@@ -155,13 +155,13 @@ export default function Payment() {
 
         return (
             <div className="max-w-xl mx-auto px-4 py-12">
-                <button onClick={() => setStep('select')} className="flex items-center text-gray-400 hover:text-white transition-colors mb-6">
+                <button onClick={() => setStep('select')} className="flex items-center text-[var(--text-secondary)] hover:text-white transition-colors mb-6">
                     <ArrowLeft size={20} className="mr-2" /> Ganti Metode
                 </button>
 
-                <div className="bg-gray-800 rounded-3xl border border-gray-700 shadow-2xl overflow-hidden">
+                <div className="bg-[var(--bg-surface)] rounded-3xl border border-[var(--border-soft)] shadow-2xl overflow-hidden">
                     {/* Header */}
-                    <div className="bg-gradient-to-r from-purple-600/20 to-pink-600/20 p-6 border-b border-gray-700">
+                    <div className="bg-gradient-to-r from-purple-600/20 to-pink-600/20 p-6 border-b border-[var(--border-soft)]">
                         <div className="flex items-center gap-3">
                             <Clock size={20} className="text-yellow-400" />
                             <span className="text-yellow-400 font-semibold text-sm">Menunggu Pembayaran</span>
@@ -171,8 +171,8 @@ export default function Payment() {
 
                     <div className="p-6 space-y-6">
                         {/* Total */}
-                        <div className="bg-gray-900/50 rounded-2xl p-5 border border-gray-700 text-center">
-                            <p className="text-sm text-gray-400 mb-1">Total Pembayaran</p>
+                        <div className="bg-[var(--bg-base)]/50 rounded-2xl p-5 border border-[var(--border-soft)] text-center">
+                            <p className="text-sm text-[var(--text-secondary)] mb-1">Total Pembayaran</p>
                             <p className="text-3xl font-bold text-purple-400">Rp {order?.total_price?.toLocaleString('id-ID')}</p>
                         </div>
 
@@ -181,16 +181,16 @@ export default function Payment() {
                             <div className="flex justify-center">
                                 <div className="bg-white p-6 rounded-2xl">
                                     <div className="w-48 h-48 bg-gradient-to-br from-gray-200 to-gray-300 rounded-xl flex flex-col items-center justify-center gap-2">
-                                        <QrCode size={80} className="text-gray-800" />
-                                        <span className="text-xs text-gray-600 font-semibold">QRIS Simulasi</span>
+                                        <QrCode size={80} className="text-[var(--text-primary)]" />
+                                        <span className="text-xs text-[var(--text-secondary)] font-semibold">QRIS Simulasi</span>
                                     </div>
                                 </div>
                             </div>
                         )}
 
                         {/* Payment Code */}
-                        <div className="bg-gray-900/50 rounded-2xl p-5 border border-gray-700">
-                            <p className="text-sm text-gray-400 mb-2">{instructions?.code_label}</p>
+                        <div className="bg-[var(--bg-base)]/50 rounded-2xl p-5 border border-[var(--border-soft)]">
+                            <p className="text-sm text-[var(--text-secondary)] mb-2">{instructions?.code_label}</p>
                             <div className="flex items-center justify-between gap-3">
                                 <span className="text-xl font-mono font-bold text-white tracking-wider">{instructions?.code}</span>
                                 <button
@@ -208,7 +208,7 @@ export default function Payment() {
                             <h3 className="text-white font-semibold mb-3">Cara Pembayaran:</h3>
                             <ol className="space-y-2">
                                 {instructions?.steps?.map((s, i) => (
-                                    <li key={i} className="flex gap-3 text-sm text-gray-300">
+                                    <li key={i} className="flex gap-3 text-sm text-[var(--text-primary)]">
                                         <span className="shrink-0 w-6 h-6 rounded-full bg-purple-600/20 border border-purple-500/30 text-purple-300 flex items-center justify-center text-xs font-bold">
                                             {i + 1}
                                         </span>
@@ -234,7 +234,7 @@ export default function Payment() {
                             {processing ? 'Memproses...' : 'Saya Sudah Bayar (Konfirmasi)'}
                         </button>
 
-                        <p className="text-center text-xs text-gray-500">
+                        <p className="text-center text-xs text-[var(--text-muted)]">
                             Ini adalah simulasi pembayaran. Klik tombol di atas untuk mengkonfirmasi pembayaran secara instan.
                         </p>
                     </div>
@@ -246,25 +246,25 @@ export default function Payment() {
     // ===================== STEP: SELECT METHOD =====================
     return (
         <div className="max-w-2xl mx-auto px-4 py-12">
-            <button onClick={() => navigate(-1)} className="flex items-center text-gray-400 hover:text-white transition-colors mb-6">
+            <button onClick={() => navigate(-1)} className="flex items-center text-[var(--text-secondary)] hover:text-white transition-colors mb-6">
                 <ArrowLeft size={20} className="mr-2" /> Kembali
             </button>
 
             <div className="text-center mb-8">
                 <ShieldCheck size={48} className="mx-auto text-purple-400 mb-4" />
                 <h1 className="text-3xl font-bold text-white mb-2">Pilih Metode Pembayaran</h1>
-                <p className="text-gray-400">Pesanan: <span className="font-mono text-white">{orderNumber}</span></p>
+                <p className="text-[var(--text-secondary)]">Pesanan: <span className="font-mono text-white">{orderNumber}</span></p>
             </div>
 
             {/* Order Summary */}
-            <div className="bg-gray-800 rounded-2xl border border-gray-700 p-6 mb-8 flex justify-between items-center">
+            <div className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-soft)] p-6 mb-8 flex justify-between items-center">
                 <div>
-                    <p className="text-sm text-gray-400">Event</p>
+                    <p className="text-sm text-[var(--text-secondary)]">Event</p>
                     <p className="text-white font-semibold">{order?.event?.title}</p>
-                    <p className="text-sm text-gray-400 mt-1">{order?.quantity} tiket</p>
+                    <p className="text-sm text-[var(--text-secondary)] mt-1">{order?.quantity} tiket</p>
                 </div>
                 <div className="text-right">
-                    <p className="text-sm text-gray-400">Total</p>
+                    <p className="text-sm text-[var(--text-secondary)]">Total</p>
                     <p className="text-2xl font-bold text-purple-400">Rp {order?.total_price?.toLocaleString('id-ID')}</p>
                 </div>
             </div>
@@ -274,8 +274,8 @@ export default function Payment() {
                 {paymentMethods.map((group) => {
                     const GroupIcon = METHOD_ICONS[group.icon] || Wallet;
                     return (
-                        <div key={group.group} className="bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden">
-                            <div className="px-6 py-4 bg-gray-800/80 border-b border-gray-700 flex items-center gap-3">
+                        <div key={group.group} className="bg-[var(--bg-surface)] rounded-2xl border border-[var(--border-soft)] overflow-hidden">
+                            <div className="px-6 py-4 bg-[var(--bg-surface)]/80 border-b border-[var(--border-soft)] flex items-center gap-3">
                                 <GroupIcon size={20} className="text-purple-400" />
                                 <h3 className="text-white font-semibold">{group.group}</h3>
                             </div>
@@ -291,7 +291,7 @@ export default function Payment() {
                                             onClick={() => handleSelectMethod(m.id)}
                                             className={`w-full px-6 py-4 flex items-center gap-4 transition-all text-left cursor-pointer ${isSelected
                                                 ? 'bg-purple-600/10 border-l-4 border-l-purple-500'
-                                                : 'hover:bg-gray-700/30 border-l-4 border-l-transparent'
+                                                : 'hover:bg-[var(--bg-muted)]/30 border-l-4 border-l-transparent'
                                                 }`}
                                         >
                                             {/* Icon/Logo */}
@@ -308,14 +308,14 @@ export default function Payment() {
                                                     <QrCode size={18} className="text-white" />
                                                 </div>
                                             ) : (
-                                                <div className="w-10 h-10 rounded-xl bg-gray-700 flex items-center justify-center shrink-0">
-                                                    <Wallet size={18} className="text-gray-300" />
+                                                <div className="w-10 h-10 rounded-xl bg-[var(--bg-muted)] flex items-center justify-center shrink-0">
+                                                    <Wallet size={18} className="text-[var(--text-primary)]" />
                                                 </div>
                                             )}
 
                                             <div className="flex-1 min-w-0">
                                                 <p className="text-white font-medium">{m.name}</p>
-                                                <p className="text-gray-400 text-xs truncate">{m.description}</p>
+                                                <p className="text-[var(--text-secondary)] text-xs truncate">{m.description}</p>
                                             </div>
 
                                             {isSelected ? (
@@ -323,7 +323,7 @@ export default function Payment() {
                                                     <CheckCircle size={14} className="text-white" />
                                                 </div>
                                             ) : (
-                                                <ChevronRight size={18} className="text-gray-500 shrink-0" />
+                                                <ChevronRight size={18} className="text-[var(--text-muted)] shrink-0" />
                                             )}
                                         </button>
                                     );

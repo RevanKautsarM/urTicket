@@ -57,6 +57,26 @@ export default function OrganizerDashboard() {
                 </div>
             </div>
 
+            {/* Ringkasan Penjualan & Komisi Platform */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div className="bg-gray-800 rounded-2xl border border-gray-700 p-5">
+                    <p className="text-gray-400 text-xs mb-1">Total Tiket Terjual</p>
+                    <p className="text-2xl font-bold text-white">{stats.total_tickets_sold ?? 0}</p>
+                </div>
+                <div className="bg-gray-800 rounded-2xl border border-gray-700 p-5">
+                    <p className="text-gray-400 text-xs mb-1">Total Penjualan (Gross)</p>
+                    <p className="text-2xl font-bold text-blue-400">Rp {(stats.total_sales ?? 0).toLocaleString('id-ID')}</p>
+                </div>
+                <div className="bg-gray-800 rounded-2xl border border-gray-700 p-5">
+                    <p className="text-gray-400 text-xs mb-1">Komisi Platform ({stats.commission_percentage ?? 0}%)</p>
+                    <p className="text-2xl font-bold text-amber-400">- Rp {(stats.total_commission ?? 0).toLocaleString('id-ID')}</p>
+                </div>
+                <div className="bg-gray-800 rounded-2xl border border-gray-700 p-5">
+                    <p className="text-gray-400 text-xs mb-1">Estimasi Pendapatan Bersih</p>
+                    <p className="text-2xl font-bold text-emerald-400">Rp {(stats.net_revenue ?? 0).toLocaleString('id-ID')}</p>
+                </div>
+            </div>
+
             <div className="bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden">
                 <div className="px-6 py-5 border-b border-gray-700">
                     <h2 className="text-lg font-bold text-white">Event Aktif / Terdekat</h2>

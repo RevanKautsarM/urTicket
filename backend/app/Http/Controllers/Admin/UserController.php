@@ -20,7 +20,7 @@ class UserController extends Controller
             return response()->json(['message' => 'Hanya role user yang bisa dipromosikan.'], 400);
         }
 
-        $user->update(['role' => 'organizer']);
+        $user->update(['role' => 'organizer', 'admin_id' => auth()->id()]);
 
         return response()->json([
             'message' => 'User berhasil dipromosikan menjadi koordinator.',

@@ -20,10 +20,28 @@ class DashboardController extends Controller
 
         // Stats (simplified, total tickets checked in globally)
         $totalCheckedIn = Ticket::where('status', 'used')->count();
-        
+
+        $paidOrdersQuery = \App\Models\Order::where('status', 'paid');
+        $user = auth()->user();
+        if ($user && $user->admin_id) {
+            $eventIds = Event::where('admin_id', $user->admin_id)->pluck('id');
+            $paidOrdersQuery->whereIn('event_id', $eventIds);
+        }
+
+        $totalTicketsSold = (int) (clone $paidOrdersQuery)->sum('quantity');
+        $totalSales       = (float) (clone $paidOrdersQuery)->sum('total_price');
+        $totalCommission  = (float) (clone $paidOrdersQuery)->sum('commission_amount');
+        $netRevenue       = (float) (clone $paidOrdersQuery)->sum('net_amount');
+        $commissionRate   = (float) \App\Models\PlatformSetting::getValue('commission_percentage', 0);
+
         return response()->json([
-            'active_events' => $activeEvents,
-            'total_checked_in' => $totalCheckedIn,
+            'active_events'         => $activeEvents,
+            'total_checked_in'      => $totalCheckedIn,
+            'total_tickets_sold'    => $totalTicketsSold,
+            'total_sales'           => $totalSales,
+            'total_commission'      => $totalCommission,
+            'net_revenue'           => $netRevenue,
+            'commission_percentage' => $commissionRate,
         ]);
     }
 }

@@ -11,11 +11,14 @@ use Illuminate\Support\Facades\Storage;
 class EventController extends Controller
 {
     /**
-     * Tampilkan semua event untuk admin.
+     * Tampilkan semua event milik admin yang sedang login.
      */
     public function index()
     {
-        $events = Event::with('category', 'tiers')->latest()->get();
+        $events = Event::with('category', 'tiers')
+            ->where('admin_id', auth()->id())
+            ->latest()
+            ->get();
         return response()->json(['events' => $events]);
     }
 
@@ -24,8 +27,27 @@ class EventController extends Controller
      */
     public function store(EventRequest $request)
     {
+        \Illuminate\Support\Facades\Log::info('Event store request:', [
+            'all' => $request->all(),
+            'files' => $request->allFiles(),
+            'method' => $request->method(),
+            'content_type' => $request->header('Content-Type')
+        ]);
         $validated = $request->validated();
         
+        if (empty($validated['price'])) {
+            $validated['price'] = 0;
+        }
+        if (empty($validated['quota'])) {
+            $validated['quota'] = 0;
+        }
+        
+        if (isset($validated['has_seat_selection'])) {
+            $validated['has_seat_selection'] = filter_var($validated['has_seat_selection'], FILTER_VALIDATE_BOOLEAN);
+        } else {
+            $validated['has_seat_selection'] = false;
+        }
+
         // Handle upload poster
         if ($request->hasFile('poster')) {
             $path = $request->file('poster')->store('posters', 'public');
@@ -34,20 +56,18 @@ class EventController extends Controller
 
         // Generate slug unik dari title
         $validated['slug'] = Str::slug($validated['title']) . '-' . time();
+        $validated['admin_id'] = auth()->id();
 
         $event = Event::create($validated);
 
-        if ($request->has('tiers') && $request->tiers) {
-            $tiers = json_decode($request->tiers, true);
-            if (is_array($tiers)) {
-                foreach ($tiers as $tierData) {
-                    $event->tiers()->create([
-                        'name' => $tierData['name'],
-                        'description' => $tierData['description'] ?? null,
-                        'price' => $tierData['price'],
-                        'quota' => $tierData['quota']
-                    ]);
-                }
+        if (isset($validated['tiers']) && is_array($validated['tiers'])) {
+            foreach ($validated['tiers'] as $tierData) {
+                $event->tiers()->create([
+                    'name' => $tierData['name'],
+                    'description' => $tierData['description'] ?? null,
+                    'price' => $tierData['price'],
+                    'quota' => $tierData['quota']
+                ]);
             }
         }
 
@@ -71,6 +91,19 @@ class EventController extends Controller
     public function update(EventRequest $request, Event $event)
     {
         $validated = $request->validated();
+        
+        if (empty($validated['price'])) {
+            $validated['price'] = 0;
+        }
+        if (empty($validated['quota'])) {
+            $validated['quota'] = 0;
+        }
+        
+        if (isset($validated['has_seat_selection'])) {
+            $validated['has_seat_selection'] = filter_var($validated['has_seat_selection'], FILTER_VALIDATE_BOOLEAN);
+        } else {
+            $validated['has_seat_selection'] = false;
+        }
 
         // Cek jika admin upload poster baru
         if ($request->hasFile('poster')) {
@@ -90,32 +123,30 @@ class EventController extends Controller
 
         $event->update($validated);
 
-        if ($request->has('tiers') && $request->tiers) {
-            $tiersData = json_decode($request->tiers, true);
-            if (is_array($tiersData)) {
-                $incomingTierIds = collect($tiersData)->pluck('id')->filter()->toArray();
-                
-                // Hapus tier lama yang tidak ada di request
-                $event->tiers()->whereNotIn('id', $incomingTierIds)->delete();
+        if (isset($validated['tiers']) && is_array($validated['tiers'])) {
+            $tiersData = $validated['tiers'];
+            $incomingTierIds = collect($tiersData)->pluck('id')->filter()->toArray();
 
-                foreach ($tiersData as $tierData) {
-                    if (isset($tierData['id'])) {
-                        // Update existing tier
-                        $event->tiers()->where('id', $tierData['id'])->update([
-                            'name' => $tierData['name'],
-                            'description' => $tierData['description'] ?? null,
-                            'price' => $tierData['price'],
-                            'quota' => $tierData['quota']
-                        ]);
-                    } else {
-                        // Create new tier
-                        $event->tiers()->create([
-                            'name' => $tierData['name'],
-                            'description' => $tierData['description'] ?? null,
-                            'price' => $tierData['price'],
-                            'quota' => $tierData['quota']
-                        ]);
-                    }
+            // Hapus tier lama yang tidak ada di request
+            $event->tiers()->whereNotIn('id', $incomingTierIds)->delete();
+
+            foreach ($tiersData as $tierData) {
+                if (isset($tierData['id'])) {
+                    // Update existing tier
+                    $event->tiers()->where('id', $tierData['id'])->update([
+                        'name' => $tierData['name'],
+                        'description' => $tierData['description'] ?? null,
+                        'price' => $tierData['price'],
+                        'quota' => $tierData['quota']
+                    ]);
+                } else {
+                    // Create new tier
+                    $event->tiers()->create([
+                        'name' => $tierData['name'],
+                        'description' => $tierData['description'] ?? null,
+                        'price' => $tierData['price'],
+                        'quota' => $tierData['quota']
+                    ]);
                 }
             }
         }

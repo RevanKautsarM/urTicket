@@ -41,11 +41,11 @@ class AuthController extends Controller
         ], 200);
     }
 
+
     /**
-     * Register a new Admin account.
-     * Hanya bisa dilakukan oleh Admin yang sudah login.
+     * Register a new User account.
      */
-    public function registerAdmin(\Illuminate\Http\Request $request)
+    public function register(\Illuminate\Http\Request $request)
     {
         $request->validate([
             'name'                  => 'required|string|max:255',
@@ -53,11 +53,43 @@ class AuthController extends Controller
             'password'              => 'required|string|min:8|confirmed',
         ]);
 
-        $admin = User::create([
+        $user = \App\Models\User::create([
             'name'     => $request->name,
             'email'    => $request->email,
-            'password' => $request->password,
+            'password' => \Illuminate\Support\Facades\Hash::make($request->password),
+            'role'     => 'user',
+        ]);
+
+        $token = $user->createToken('auth-token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Registrasi berhasil.',
+            'user'    => $user,
+            'token'   => $token,
+        ], 201);
+    }
+
+    /**
+     * Register a new Admin account.
+     */
+    public function registerAdmin(\Illuminate\Http\Request $request)
+    {
+        if (!$request->user()?->isSuperAdmin()) {
+            return response()->json(['message' => 'Hanya Super Admin yang dapat membuat akun Admin.'], 403);
+        }
+        $request->validate([
+            'name'                  => 'required|string|max:255',
+            'email'                 => 'required|email|unique:users,email',
+            'password'              => 'required|string|min:8|confirmed',
+            'nik'                   => 'required|string|size:16|unique:users,nik',
+        ]);
+
+        $admin = \App\Models\User::create([
+            'name'     => $request->name,
+            'email'    => $request->email,
+            'password' => \Illuminate\Support\Facades\Hash::make($request->password),
             'role'     => 'admin',
+            'nik'      => $request->nik,
         ]);
 
         return response()->json([
@@ -65,6 +97,7 @@ class AuthController extends Controller
             'user'    => $admin,
         ], 201);
     }
+
 
     /**
      * Logout the authenticated user by revoking their current token.
@@ -97,19 +130,10 @@ class AuthController extends Controller
             'access_token' => 'required|string',
         ]);
 
-        if ($request->access_token === 'dummy_google_token') {
-            $googleUser = (object) [
-                'id' => 'google_dummy_001',
-                'name' => 'Rizky Mulyana (Google Demo)',
-                'email' => 'rizkydemo@gmail.com',
-                'avatar' => 'https://ui-avatars.com/api/?name=Rizky+Mulyana&background=7c3aed&color=fff&size=128',
-            ];
-        } else {
-            try {
-                $googleUser = Socialite::driver('google')->stateless()->userFromToken($request->access_token);
-            } catch (\Exception $e) {
-                return response()->json(['message' => 'Token Google tidak valid atau kedaluwarsa.'], 401);
-            }
+        try {
+            $googleUser = Socialite::driver('google')->stateless()->userFromToken($request->access_token);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Token Google tidak valid atau kedaluwarsa.'], 401);
         }
 
         $user = User::where('google_id', $googleUser->id)->orWhere('email', $googleUser->email)->first();

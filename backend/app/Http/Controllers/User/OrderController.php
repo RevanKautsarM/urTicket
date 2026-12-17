@@ -46,6 +46,11 @@ class OrderController extends Controller
 
             // If seats are selected
             if (!empty($seatIds)) {
+                if ($quantity !== count($seatIds)) {
+                    DB::rollBack();
+                    return response()->json(['message' => 'Jumlah kursi yang dipilih harus sama dengan jumlah tiket (' . $quantity . ').'], 422);
+                }
+
                 $seats = \App\Models\EventSeat::whereIn('id', $seatIds)
                     ->where('event_id', $eventId)
                     ->lockForUpdate()
@@ -53,13 +58,13 @@ class OrderController extends Controller
 
                 if ($seats->count() !== count($seatIds)) {
                     DB::rollBack();
-                    return response()->json(['message' => 'Beberapa kursi yang dipilih tidak valid.'], 422);
+                    return response()->json(['message' => 'Beberapa kursi yang dipilih tidak valid atau bukan dari event ini.'], 422);
                 }
 
                 foreach ($seats as $seat) {
                     if ($seat->status !== 'available') {
                         DB::rollBack();
-                        return response()->json(['message' => "Kursi {$seat->seat_code} sudah dipesan orang lain."], 422);
+                        return response()->json(['message' => "Kursi {$seat->seat_code} sudah dipesan. Silakan pilih kursi lain."], 422);
                     }
                 }
 
@@ -100,22 +105,35 @@ class OrderController extends Controller
 
             $orderNumber = 'ORD-' . strtoupper(Str::random(10));
 
+            // Hitung komisi platform (tiket gratis = 0% komisi)
+            $commissionRate = $totalPrice > 0
+                ? (float) \App\Models\PlatformSetting::getValue('commission_percentage', 0)
+                : 0;
+            $commissionAmount = $totalPrice > 0
+                ? round(($totalPrice * $commissionRate) / 100, 2)
+                : 0;
+            $netAmount = max(0, $totalPrice - $commissionAmount);
+
             // Buat Order
             $order = Order::create([
-                'user_id'        => $user->id,
-                'event_id'       => $event->id,
-                'ticket_tier_id' => $ticketTierId,
-                'order_number'   => $orderNumber,
-                'quantity'       => $quantity,
-                'total_price'    => $totalPrice,
-                'status'         => 'pending',
+                'user_id'           => $user->id,
+                'event_id'          => $event->id,
+                'ticket_tier_id'    => $ticketTierId,
+                'order_number'      => $orderNumber,
+                'quantity'          => $quantity,
+                'total_price'       => $totalPrice,
+                'commission_rate'   => $commissionRate,
+                'commission_amount' => $commissionAmount,
+                'net_amount'        => $netAmount,
+                'status'            => 'pending',
             ]);
 
             // Link seats to order and mark booked
             if (!empty($seatIds)) {
                 \App\Models\EventSeat::whereIn('id', $seatIds)->update([
-                    'status'   => 'booked',
-                    'order_id' => $order->id,
+                    'status'         => 'booked',
+                    'order_id'       => $order->id,
+                    'user_id'        => $user->id,
                 ]);
             }
 

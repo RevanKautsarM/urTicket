@@ -44,6 +44,22 @@ export function AuthProvider({ children }) {
         return res.data;
     };
 
+    
+    const register = async (data) => {
+        const res = await authService.register(data);
+        localStorage.setItem('token', res.data.token);
+        setUser(res.data.user);
+        return res.data;
+    };
+
+    const registerAdmin = async (data) => {
+        const res = await authService.registerAdmin(data);
+        // Note: registerAdmin does not auto-login to prevent token leak if already logged in? 
+        // Wait, normally admin register might return a token but let's just assume they don't auto-login or they do.
+        // Actually, backend registerAdmin does NOT return token. We just return res.data.
+        return res.data;
+    };
+
     const logout = async () => {
         try {
             await authService.logout();
@@ -55,7 +71,7 @@ export function AuthProvider({ children }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, setUser, login, googleLogin, githubLogin, logout, loading }}>
+        <AuthContext.Provider value={{ user, setUser, login, register, registerAdmin, googleLogin, githubLogin, logout, loading }}>
             {children}
         </AuthContext.Provider>
     );

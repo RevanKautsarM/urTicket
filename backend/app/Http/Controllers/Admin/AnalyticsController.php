@@ -13,23 +13,39 @@ class AnalyticsController extends Controller
 {
     public function index()
     {
+        $adminId = auth()->id();
+
+        // Event IDs milik admin ini
+        $eventIds = Event::where('admin_id', $adminId)->pluck('id');
+
         // --- KPI Cards ---
-        $totalRevenue = Order::where('status', 'paid')->sum('total_price');
+        $totalRevenue = Order::whereIn('event_id', $eventIds)
+            ->where('status', 'paid')->sum('total_price');
 
-        $totalOrders = Order::where('status', 'paid')->count();
+        $totalCommission = Order::whereIn('event_id', $eventIds)
+            ->where('status', 'paid')->sum('commission_amount');
 
-        $totalTicketsSold = Ticket::where('status', '!=', 'cancelled')->count();
+        $totalNetRevenue = Order::whereIn('event_id', $eventIds)
+            ->where('status', 'paid')->sum('net_amount');
 
-        $totalEvents = Event::count();
+        $totalOrders = Order::whereIn('event_id', $eventIds)
+            ->where('status', 'paid')->count();
+
+        $totalTicketsSold = Ticket::whereHas('order', fn($q) => $q->whereIn('event_id', $eventIds))
+            ->where('status', '!=', 'cancelled')->count();
+
+        $totalEvents = Event::where('admin_id', $adminId)->count();
 
         $totalUsers = User::where('role', 'user')->count();
 
-        $checkedInTickets = Ticket::where('status', 'used')->count();
+        $checkedInTickets = Ticket::whereHas('order', fn($q) => $q->whereIn('event_id', $eventIds))
+            ->where('status', 'used')->count();
 
         // --- Event Terpopuler (by ticket sold) ---
         $topEvents = Event::withCount(['orders' => function ($q) {
             $q->where('status', 'paid');
         }])
+            ->where('admin_id', $adminId)
             ->orderByDesc('orders_count')
             ->limit(5)
             ->get(['id', 'title', 'date', 'quota'])
@@ -43,7 +59,8 @@ class AnalyticsController extends Controller
             });
 
         // --- Pendapatan per Bulan (12 bulan terakhir) ---
-        $revenueByMonth = Order::where('status', 'paid')
+        $revenueByMonth = Order::whereIn('event_id', $eventIds)
+            ->where('status', 'paid')
             ->where('created_at', '>=', now()->subMonths(12))
             ->select(
                 DB::raw('YEAR(created_at) as year'),
@@ -66,6 +83,7 @@ class AnalyticsController extends Controller
 
         // --- Pesanan Terbaru ---
         $recentOrders = Order::with(['user:id,name,email,avatar', 'event:id,title'])
+            ->whereIn('event_id', $eventIds)
             ->where('status', 'paid')
             ->latest()
             ->limit(10)
@@ -74,6 +92,8 @@ class AnalyticsController extends Controller
         return response()->json([
             'kpi' => [
                 'total_revenue'        => $totalRevenue,
+                'total_commission'     => $totalCommission,
+                'total_net_revenue'    => $totalNetRevenue,
                 'total_orders'         => $totalOrders,
                 'total_tickets_sold'   => $totalTicketsSold,
                 'total_events'         => $totalEvents,
@@ -88,26 +108,8 @@ class AnalyticsController extends Controller
 
     public function resetDemo()
     {
-        try {
-            // Hapus data transaksi terlebih dahulu
-            DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-            Ticket::truncate();
-            Order::truncate();
-            \App\Models\Payment::truncate();
-            DB::statement('SET FOREIGN_KEY_CHECKS=1;');
-
-            // Panggil DemoSeeder untuk mengembalikan data default tanpa DB transaction agar database driver tidak konflik
-            \Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'DemoSeeder']);
-
-            return response()->json([
-                'message' => 'Demo data berhasil direset ke kondisi awal!'
-            ], 200);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Gagal mereset demo.',
-                'error'   => $e->getMessage()
-            ], 500);
-        }
+        return response()->json([
+            'message' => 'Reset demo dinonaktifkan agar data Anda tidak terhapus.'
+        ], 200);
     }
 }

@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             UserSeeder::class,
             DemoSeeder::class,
-            EventSeeder::class,
         ]);
     }
 }

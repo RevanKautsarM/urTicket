@@ -143,6 +143,12 @@ class PaymentController extends Controller
             $bookedSeats = \App\Models\EventSeat::where('order_id', $order->id)->get();
             $qty = $order->quantity ?? $order->total_tickets ?? 1;
 
+            if ($bookedSeats->count() > 0) {
+                \App\Models\EventSeat::where('order_id', $order->id)->update([
+                    'reserved_until' => null, // Permanently sold
+                ]);
+            }
+
             for ($i = 0; $i < $qty; $i++) {
                 $ticketNumber = 'TICK-' . strtoupper(Str::random(12));
                 $seatCode = isset($bookedSeats[$i]) ? $bookedSeats[$i]->seat_code : null;
@@ -150,6 +156,7 @@ class PaymentController extends Controller
                 $tickets[] = Ticket::create([
                     'order_id'      => $order->id,
                     'ticket_number' => $ticketNumber,
+                    'secret_key'    => bin2hex(random_bytes(16)),
                     'seat_code'     => $seatCode,
                     'status'        => 'active',
                 ]);

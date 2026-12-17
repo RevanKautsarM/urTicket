@@ -15,12 +15,15 @@ class EventController extends Controller
     {
         $query = Event::with('category', 'tiers')->where('status', 'published');
 
-        // Filter berdasarkan pencarian nama/deskripsi
+        // Filter berdasarkan pencarian nama/deskripsi/kategori
         if ($request->has('search') && !empty($request->search)) {
             $searchTerm = '%' . $request->search . '%';
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('title', 'like', $searchTerm)
-                  ->orWhere('description', 'like', $searchTerm);
+                  ->orWhere('description', 'like', $searchTerm)
+                  ->orWhereHas('category', function ($sub) use ($searchTerm) {
+                      $sub->where('name', 'like', $searchTerm);
+                  });
             });
         }
 
@@ -61,7 +64,7 @@ class EventController extends Controller
      */
     public function latest()
     {
-        $events = Event::with('category')
+        $events = Event::with('category', 'tiers')
             ->where('status', 'published')
             ->latest()
             ->limit(6)
@@ -75,7 +78,7 @@ class EventController extends Controller
      */
     public function popular()
     {
-        $events = Event::with('category')
+        $events = Event::with('category', 'tiers')
             ->withCount('orders')
             ->where('status', 'published')
             ->orderByDesc('orders_count')
@@ -92,7 +95,7 @@ class EventController extends Controller
     {
         $location = $request->get('location', '');
 
-        $query = Event::with('category')
+        $query = Event::with('category', 'tiers')
             ->where('status', 'published')
             ->whereDate('date', '>=', now());
 
@@ -120,15 +123,31 @@ class EventController extends Controller
      */
     public function seats($id)
     {
+        $event = \App\Models\Event::with('tiers')->findOrFail($id);
+        
         $seats = \App\Models\EventSeat::with('tier')
             ->where('event_id', $id)
             ->orderBy('row_code')
             ->orderBy('seat_number')
             ->get();
 
+        // Cek apakah ada data kursi
+        if ($seats->count() === 0) {
+            return response()->json([
+                'has_seats' => false,
+                'seats'     => [],
+            ]);
+        }
+
+        // MAPPING STATUS SEAT (Sederhana: available atau booked)
+        $mappedSeats = $seats->map(function ($seat) {
+            $seat->computed_status = $seat->status;
+            return $seat;
+        });
+
         return response()->json([
-            'has_seats' => $seats->count() > 0,
-            'seats'     => $seats,
+            'has_seats' => true,
+            'seats'     => $mappedSeats,
         ]);
     }
 }

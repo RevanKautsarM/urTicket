@@ -13,7 +13,19 @@ class CheckRole
      */
     public function handle(Request $request, Closure $next, ...$roles)
     {
-        if (!in_array($request->user()->role, $roles)) {
+        $user = $request->user();
+        if (!$user || ($user->is_active === false)) {
+            return response()->json([
+                'message' => 'Akun tidak aktif atau tidak terautentikasi.',
+            ], 403);
+        }
+
+        // Super Admin memiliki akses penuh ke seluruh role
+        if ($user->role === 'super_admin') {
+            return $next($request);
+        }
+
+        if (!in_array($user->role, $roles)) {
             return response()->json([
                 'message' => 'Anda tidak memiliki akses ke halaman ini.',
             ], 403);

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import ticketService from '../../services/ticketService';
+import DynamicTicketQR from '../../components/DynamicTicketQR';
 import analyticsService from '../../services/analyticsService';
 import publicService from '../../services/publicService';
 import {
@@ -18,21 +19,40 @@ function QrCodeImage({ ticketNumber, active }) {
     const [error, setError] = useState(false);
 
     useEffect(() => {
-        let objectUrl;
-        api.get(`/tickets/${ticketNumber}/qr`, { responseType: 'blob' })
-            .then(res => {
-                objectUrl = URL.createObjectURL(new Blob([res.data], { type: 'image/svg+xml' }));
-                setBlobUrl(objectUrl);
-            })
-            .catch(() => setError(true));
+        let isMounted = true;
+        let currentUrl = null;
+
+        const fetchQr = () => {
+            api.get(`/tickets/${ticketNumber}/qr?t=${Date.now()}`, { responseType: 'blob' })
+                .then(res => {
+                    if (!isMounted) return;
+                    const newUrl = URL.createObjectURL(new Blob([res.data], { type: 'image/svg+xml' }));
+                    if (currentUrl) URL.revokeObjectURL(currentUrl);
+                    currentUrl = newUrl;
+                    setBlobUrl(newUrl);
+                    setError(false);
+                })
+                .catch(() => {
+                    if (isMounted) setError(true);
+                });
+        };
+
+        fetchQr();
+
+        let intervalId;
+        if (active) {
+            intervalId = setInterval(fetchQr, 30000);
+        }
 
         return () => {
-            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            isMounted = false;
+            if (intervalId) clearInterval(intervalId);
+            if (currentUrl) URL.revokeObjectURL(currentUrl);
         };
-    }, [ticketNumber]);
+    }, [ticketNumber, active]);
 
-    if (error) return <div className="w-32 h-32 flex items-center justify-center bg-gray-100 rounded text-xs text-gray-400 text-center">QR tidak tersedia</div>;
-    if (!blobUrl) return <div className="w-32 h-32 flex items-center justify-center bg-gray-100 rounded"><div className="w-8 h-8 border-2 border-gray-300 border-t-purple-500 rounded-full animate-spin"></div></div>;
+    if (error) return <div className="w-32 h-32 flex items-center justify-center bg-[var(--bg-muted)] rounded text-xs text-[var(--text-secondary)] text-center">QR tidak tersedia</div>;
+    if (!blobUrl) return <div className="w-32 h-32 flex items-center justify-center bg-[var(--bg-muted)] rounded"><div className="w-8 h-8 border-2 border-gray-300 border-t-[var(--color-primary)] rounded-full animate-spin"></div></div>;
 
     return (
         <img
@@ -48,9 +68,9 @@ function QrCodeImage({ ticketNumber, active }) {
 // ─────────────────────────────────────────────
 function getTicketTierStyle(tierName) {
     if (!tierName) return {
-        border: 'border-gray-700',
+        border: 'border-[var(--border-soft)]',
         bg: 'from-gray-800 to-gray-900',
-        badge: 'bg-gray-700/50 text-gray-300 border-gray-600/30',
+        badge: 'bg-[var(--bg-muted)]/50 text-[var(--text-primary)] border-[var(--border-strong)]/30',
         icon: TicketIcon,
     };
 
@@ -64,7 +84,7 @@ function getTicketTierStyle(tierName) {
     if (name.includes('premium')) return {
         border: 'border-purple-500/50 shadow-purple-500/5',
         bg: 'from-gray-800 via-gray-900 to-purple-950/20',
-        badge: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+        badge: 'bg-[var(--color-primary)] text-white/20 text-purple-300 border-[var(--color-primary)]',
         icon: Star,
     };
     if (name.includes('early')) return {
@@ -74,7 +94,7 @@ function getTicketTierStyle(tierName) {
         icon: Zap,
     };
     return {
-        border: 'border-gray-700',
+        border: 'border-[var(--border-soft)]',
         bg: 'from-gray-800 to-gray-900',
         badge: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
         icon: TicketIcon,
@@ -85,32 +105,41 @@ function getTicketTierStyle(tierName) {
 // Event Card (for discovery sections)
 // ─────────────────────────────────────────────
 function EventCard({ event, badge }) {
+    const totalQuota = event.tiers && event.tiers.length > 0 
+        ? event.tiers.reduce((sum, tier) => sum + tier.quota, 0)
+        : event.quota;
+
+    const rawPrice = event.tiers && event.tiers.length > 0
+        ? Math.min(...event.tiers.map(t => t.price))
+        : event.price;
+
+    const minPrice = rawPrice
+        ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(rawPrice)
+        : 'Gratis';
+
     const formattedDate = new Date(event.date).toLocaleDateString('id-ID', {
         day: 'numeric', month: 'short', year: 'numeric'
     });
-    const minPrice = event.price
-        ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(event.price)
-        : 'Gratis';
 
     return (
         <Link
             to={`/events/${event.slug}`}
-            className="group flex-shrink-0 w-64 rounded-2xl overflow-hidden hover:border-purple-500/50 hover:shadow-xl hover:shadow-purple-500/10 transition-all duration-300 hover:-translate-y-1 flex flex-col"
+            className="group flex-shrink-0 w-64 rounded-2xl overflow-hidden hover:border-[var(--color-primary)]/50 hover:shadow-xl hover:shadow-purple-500/10 transition-all duration-300 hover:-translate-y-1 flex flex-col"
             style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-soft)' }}
         >
             <div className="relative h-36 overflow-hidden" style={{ backgroundColor: 'var(--bg-base)' }}>
                 {event.poster ? (
                     <img
-                        src={`http://localhost:8000/storage/${event.poster}`}
+                        src={event.poster?.startsWith('http') ? event.poster : `http://localhost:8000/storage/${event.poster}`}
                         alt={event.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                 ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                        <TicketIcon size={32} className="text-gray-600" />
+                        <TicketIcon size={32} className="text-[var(--text-secondary)]" />
                     </div>
                 )}
-                <div className="absolute top-2 left-2 bg-purple-600/90 backdrop-blur text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                <div className="absolute top-2 left-2 bg-[var(--color-primary)]/90 backdrop-blur text-[var(--text-primary)] text-[10px] font-bold px-2 py-0.5 rounded-full">
                     {event.category?.name || 'Umum'}
                 </div>
                 {badge && (
@@ -124,17 +153,17 @@ function EventCard({ event, badge }) {
                 <h3 className="text-sm font-bold line-clamp-2 mb-2 leading-snug" style={{ color: 'var(--text-primary)' }}>{event.title}</h3>
                 <div className="space-y-1 mb-3">
                     <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        <Calendar size={11} className="text-purple-400 shrink-0" />
+                        <Calendar size={11} className="text-[var(--color-primary)] shrink-0" />
                         <span>{formattedDate}</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        <MapPin size={11} className="text-purple-400 shrink-0" />
+                        <MapPin size={11} className="text-[var(--color-primary)] shrink-0" />
                         <span className="line-clamp-1">{event.location}</span>
                     </div>
                 </div>
                 <div className="mt-auto pt-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--border-color)' }}>
-                    <span className="text-sm font-bold text-purple-400">{minPrice}</span>
-                    <span className="text-[10px] text-gray-500 group-hover:text-purple-400 transition-colors font-medium">Lihat →</span>
+                    <span className="text-sm font-bold text-white">{minPrice}</span>
+                    <span className="text-[10px] text-[var(--text-muted)] group-hover:text-[var(--color-primary)] transition-colors font-medium">Lihat →</span>
                 </div>
             </div>
         </Link>
@@ -157,7 +186,7 @@ function SectionHeader({ icon: Icon, title, subtitle, iconBg, iconColor, linkTo 
                 </div>
             </div>
             {linkTo && (
-                <Link to={linkTo} className="flex items-center gap-1 text-xs text-purple-400 hover:text-purple-300 font-semibold transition-colors">
+                <Link to={linkTo} className="flex items-center gap-1 text-xs text-[var(--color-primary)] hover:text-[var(--color-primary)] font-semibold transition-colors">
                     Lihat Semua <ChevronRight size={14} />
                 </Link>
             )}
@@ -178,20 +207,20 @@ function HorizontalScrollRow({ events, badge }) {
     };
 
     if (!events.length) {
-        return <p className="text-gray-500 text-sm py-6 text-center">Tidak ada event tersedia.</p>;
+        return <p className="text-[var(--text-muted)] text-sm py-6 text-center">Tidak ada event tersedia.</p>;
     }
 
     return (
         <div className="relative">
             <button
                 onClick={() => scroll(-1)}
-                className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 w-8 h-8 bg-gray-800 border border-gray-700 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:border-purple-500 transition-all shadow-lg"
+                className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 w-8 h-8 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--color-primary)] transition-all shadow-lg"
             >
                 <ChevronLeft size={16} />
             </button>
             <button
                 onClick={() => scroll(1)}
-                className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 w-8 h-8 bg-gray-800 border border-gray-700 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:border-purple-500 transition-all shadow-lg"
+                className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 w-8 h-8 bg-[var(--bg-surface)] border border-[var(--border-soft)] rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--color-primary)] transition-all shadow-lg"
             >
                 <ChevronRight size={16} />
             </button>
@@ -336,7 +365,7 @@ export default function UserDashboard() {
                     background: 'linear-gradient(135deg, var(--bg-surface) 0%, color-mix(in srgb, #7c3aed 10%, var(--bg-surface)) 100%)',
                     border: '1px solid var(--border-soft)'
                 }}>
-                <div className="absolute -top-10 -right-10 w-40 h-40 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute -top-10 -right-10 w-40 h-40 bg-[var(--color-primary)] text-white/20 rounded-full blur-3xl pointer-events-none"></div>
                 <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-pink-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
                 <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-6">
@@ -344,7 +373,7 @@ export default function UserDashboard() {
                         {user?.avatar ? (
                             <img src={user.avatar} alt={user.name} className="w-14 h-14 rounded-2xl object-cover ring-2 ring-purple-500/40 shadow-lg" />
                         ) : (
-                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-purple-500/25">
+                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center text-[var(--text-primary)] text-2xl font-bold shadow-lg shadow-[var(--color-primary)]/25">
                                 {user?.name?.charAt(0).toUpperCase()}
                             </div>
                         )}
@@ -357,7 +386,7 @@ export default function UserDashboard() {
                     <div className="flex items-center gap-3">
                         <div className="flex gap-3">
                             <div className="border rounded-xl px-4 py-2.5 text-center min-w-[70px]" style={{ backgroundColor: 'var(--bg-muted-50)', borderColor: 'var(--border-softer)' }}>
-                                <p className="text-xl font-bold text-purple-500">{activeTickets.length}</p>
+                                <p className="text-xl font-bold text-[var(--color-primary)]">{activeTickets.length}</p>
                                 <p className="text-[10px] font-medium uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Aktif</p>
                             </div>
                             <div className="border rounded-xl px-4 py-2.5 text-center min-w-[70px]" style={{ backgroundColor: 'var(--bg-muted-50)', borderColor: 'var(--border-softer)' }}>
@@ -365,15 +394,7 @@ export default function UserDashboard() {
                                 <p className="text-[10px] font-medium uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Terpakai</p>
                             </div>
                         </div>
-                        <button
-                            onClick={handleResetDemo}
-                            disabled={resetting}
-                            title="Reset Demo"
-                            className="ml-1 flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-600/10 border border-red-500/20 hover:bg-red-600/20 text-red-500 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                            <RotateCcw size={14} className={resetting ? 'animate-spin' : ''} />
-                            <span className="hidden sm:inline">{resetting ? 'Resetting...' : 'Reset Demo'}</span>
-                        </button>
+                        
                     </div>
                 </div>
             </div>
@@ -384,8 +405,8 @@ export default function UserDashboard() {
                     icon={Clock}
                     title="Event Terbaru"
                     subtitle="Baru saja ditambahkan"
-                    iconBg="bg-purple-500/15"
-                    iconColor="text-purple-500"
+                    iconBg="bg-red-500/20"
+                    iconColor="text-red-500"
                     linkTo="/"
                 />
                 {discoveryLoading ? <SkeletonRow /> : (
@@ -464,13 +485,13 @@ export default function UserDashboard() {
                     icon={TicketIcon}
                     title="Tiket Saya"
                     subtitle={`${tickets.length} tiket ditemukan`}
-                    iconBg="bg-purple-500/15"
-                    iconColor="text-purple-500"
+                    iconBg="bg-red-500/20"
+                    iconColor="text-red-500"
                 />
 
                 {ticketsLoading ? (
                     <div className="flex items-center justify-center py-16" style={{ color: 'var(--text-muted)' }}>
-                        <div className="w-8 h-8 border-2 border-t-purple-500 rounded-full animate-spin mr-3" style={{ borderColor: 'var(--border-soft) var(--border-soft) var(--border-soft) #a855f7' }}></div>
+                        <div className="w-8 h-8 border-2 border-t-[var(--color-primary)] rounded-full animate-spin mr-3" style={{ borderColor: 'var(--border-soft) var(--border-soft) var(--border-soft) #a855f7' }}></div>
                         Memuat tiket...
                     </div>
                 ) : tickets.length === 0 ? (
@@ -480,7 +501,7 @@ export default function UserDashboard() {
                         </div>
                         <h3 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Belum ada tiket</h3>
                         <p className="mb-6" style={{ color: 'var(--text-secondary)' }}>Anda belum membeli tiket apa pun.</p>
-                        <Link to="/" className="px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold transition-colors shadow-lg shadow-purple-500/25 inline-block">
+                        <Link to="/" className="px-6 py-3 rounded-xl bg-[var(--color-primary)] hover:opacity-90 text-white font-semibold transition-colors shadow-lg shadow-[var(--color-primary)]/25 inline-block">
                             Jelajahi Event
                         </Link>
                     </div>
@@ -498,9 +519,9 @@ export default function UserDashboard() {
 
                                     <div className="p-6">
                                         <div className="flex justify-between items-start mb-4">
-                                            <h3 className="text-lg font-bold text-white line-clamp-2 pr-4 leading-snug drop-shadow-sm">{ticket.order?.event?.title}</h3>
+                                            <h3 className="text-lg font-bold text-[var(--text-primary)] line-clamp-2 pr-4 leading-snug drop-shadow-sm">{ticket.order?.event?.title}</h3>
                                             <span className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md tracking-wider shrink-0 shadow-sm ${
-                                                ticket.status === 'active' ? 'bg-green-500 text-white' : 'bg-gray-500 text-white'
+                                                ticket.status === 'active' ? 'bg-green-500 text-[var(--text-primary)]' : 'bg-gray-500 text-[var(--text-primary)]'
                                             }`}>
                                                 {ticket.status === 'active' ? 'Valid' : 'Used'}
                                             </span>
@@ -521,7 +542,7 @@ export default function UserDashboard() {
                                         </div>
 
                                         <div className="space-y-2.5">
-                                            <div className="flex items-start gap-2.5 text-sm text-gray-200">
+                                            <div className="flex items-start gap-2.5 text-sm text-[var(--text-primary)]">
                                                 <Calendar size={15} className="text-purple-300 shrink-0 mt-0.5" />
                                                 <span className="drop-shadow-sm">
                                                     {new Date(ticket.order?.event?.date).toLocaleDateString('id-ID', {
@@ -529,7 +550,7 @@ export default function UserDashboard() {
                                                     })}
                                                 </span>
                                             </div>
-                                            <div className="flex items-start gap-2.5 text-sm text-gray-200">
+                                            <div className="flex items-start gap-2.5 text-sm text-[var(--text-primary)]">
                                                 <MapPin size={15} className="text-purple-300 shrink-0 mt-0.5" />
                                                 <span className="line-clamp-1 drop-shadow-sm">{ticket.order?.event?.location}</span>
                                             </div>
@@ -539,15 +560,15 @@ export default function UserDashboard() {
                                     <div className="border-t border-dashed border-white/20 mx-2"></div>
 
                                     <div className="px-6 py-5 bg-white flex flex-col items-center justify-center relative z-0">
-                                        <div className="p-2 bg-white rounded-xl shadow-sm border border-gray-100">
-                                            <QrCodeImage ticketNumber={ticket.ticket_number} active={ticket.status === 'active'} />
+                                        <div className="p-2 bg-white rounded-xl shadow-sm border border-[var(--border-softer)]">
+                                            <DynamicTicketQR ticket={ticket} active={ticket.status === 'active'} />
                                         </div>
-                                        <p className="mt-3 text-xs font-mono font-bold text-gray-500 tracking-widest">{ticket.ticket_number}</p>
+                                        <p className="mt-3 text-xs font-mono font-bold text-[var(--text-muted)] tracking-widest">{ticket.ticket_number}</p>
                                     </div>
 
                                     {ticket.status !== 'active' && (
-                                        <div className="absolute inset-0 bg-gray-900/70 backdrop-blur-[2px] flex items-center justify-center z-20">
-                                            <div className="transform -rotate-12 border-4 border-red-500 text-red-500 text-2xl font-black px-6 py-2 uppercase tracking-widest rounded-lg shadow-2xl bg-gray-900/50">
+                                        <div className="absolute inset-0 bg-[var(--bg-base)]/70 backdrop-blur-[2px] flex items-center justify-center z-20">
+                                            <div className="transform -rotate-12 border-4 border-red-500 text-red-500 text-2xl font-black px-6 py-2 uppercase tracking-widest rounded-lg shadow-2xl bg-[var(--bg-base)]/50">
                                                 Used
                                             </div>
                                         </div>

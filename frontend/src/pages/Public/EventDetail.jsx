@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import publicService from '../../services/publicService';
+import GoogleMapViewer from '../../components/GoogleMapViewer';
 import { Calendar, MapPin, Ticket, Tag, Crown, Star, Zap, CheckCircle } from 'lucide-react';
 
 const TIER_STYLES = {
@@ -19,6 +21,7 @@ function getTierStyle(tierName) {
 }
 
 export default function EventDetail() {
+    const { user } = useAuth();
     const { slug } = useParams();
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -32,7 +35,7 @@ export default function EventDetail() {
     }, [slug]);
 
     if (loading) return <div className="text-[var(--text-primary)] text-center py-20">Memuat detail...</div>;
-    if (!event) return <div className="text-[var(--text-primary)] text-center py-20">Event tidak ditemukan.</div>;
+    if (!event) return <div className="text-[var(--text-primary)] text-center py-20">Konser tidak ditemukan.</div>;
 
     const hasTiers = event.tiers && event.tiers.length > 0;
     const totalQuota = hasTiers
@@ -49,9 +52,9 @@ export default function EventDetail() {
                 {/* Header Image */}
                 <div className="w-full h-[400px] bg-[var(--bg-base)] relative">
                     {event.poster ? (
-                        <img src={`http://localhost:8000/storage/${event.poster}`} alt={event.title} className="w-full h-full object-cover opacity-80" />
+                        <img src={event.poster?.startsWith('http') ? event.poster : `http://localhost:8000/storage/${event.poster}`} alt={event.title} className="w-full h-full object-cover opacity-80" />
                     ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-600">Tanpa Poster</div>
+                        <div className="w-full h-full flex items-center justify-center text-[var(--text-secondary)]">Tanpa Poster</div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-800 via-gray-800/50 to-transparent"></div>
                     
@@ -75,8 +78,8 @@ export default function EventDetail() {
                     <div className="md:col-span-2 space-y-8">
                         <section>
                             <h3 className="text-xl font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
-                                <Tag size={20} className="text-purple-400" />
-                                Deskripsi Event
+                                <Tag size={20} style={{ color: 'var(--color-primary)' }} />
+                                Deskripsi Konser
                             </h3>
                             <div className="text-[var(--text-primary)] leading-relaxed whitespace-pre-line">
                                 {event.description}
@@ -87,7 +90,7 @@ export default function EventDetail() {
                         {hasTiers && (
                             <section className="pt-6 border-t border-[var(--border-color)]">
                                 <h3 className="text-xl font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
-                                    <Ticket size={20} className="text-purple-400" />
+                                    <Ticket size={20} style={{ color: 'var(--color-primary)' }} />
                                     Pilih Tipe Tiket
                                 </h3>
                                 <div className="space-y-3">
@@ -129,9 +132,9 @@ export default function EventDetail() {
                                                         </div>
                                                     </div>
                                                     <div className="text-right flex items-center gap-3">
-                                                        <p className="text-xl font-bold text-purple-400">Rp {tier.price.toLocaleString('id-ID')}</p>
+                                                        <p className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>Rp {tier.price.toLocaleString('id-ID')}</p>
                                                         {isSelected && (
-                                                            <CheckCircle size={24} className="text-purple-400" />
+                                                            <CheckCircle size={24} style={{ color: 'var(--color-primary)' }} />
                                                         )}
                                                     </div>
                                                 </div>
@@ -144,21 +147,14 @@ export default function EventDetail() {
 
                         <section className="pt-6 border-t border-[var(--border-color)]">
                             <h3 className="text-xl font-bold text-[var(--text-primary)] mb-4 flex items-center gap-2">
-                                <MapPin size={20} className="text-purple-400" />
-                                Lokasi Event
+                                <MapPin size={20} style={{ color: 'var(--color-primary)' }} />
+                                Lokasi Konser
                             </h3>
-                            <p className="text-[var(--text-primary)] mb-4">{event.location}</p>
-                            <div className="w-full h-80 rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-base)]/50">
-                                <iframe
-                                    width="100%"
-                                    height="100%"
-                                    frameBorder="0"
-                                    scrolling="no"
-                                    marginHeight="0"
-                                    marginWidth="0"
-                                    src={`https://maps.google.com/maps?q=${encodeURIComponent(event.location)}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
-                                ></iframe>
-                            </div>
+                            <GoogleMapViewer
+                                location={event.location}
+                                latitude={event.latitude}
+                                longitude={event.longitude}
+                            />
                         </section>
                     </div>
 
@@ -201,11 +197,11 @@ export default function EventDetail() {
 
                             <div className="pt-6 mt-6 border-t border-[var(--border-color)]">
                                 {isSoldOut ? (
-                                    <button disabled className="w-full py-4 rounded-xl bg-gray-700 text-[var(--text-secondary)] font-bold cursor-not-allowed">
+                                    <button disabled className="w-full py-4 rounded-xl bg-[var(--bg-muted)] text-[var(--text-secondary)] font-bold cursor-not-allowed">
                                         Tiket Habis
                                     </button>
                                 ) : hasTiers && !selectedTier ? (
-                                    <button disabled className="w-full py-4 rounded-xl bg-gray-700 text-[var(--text-secondary)] font-bold cursor-not-allowed">
+                                    <button disabled className="w-full py-4 rounded-xl bg-[var(--bg-muted)] text-[var(--text-secondary)] font-bold cursor-not-allowed">
                                         Pilih Tipe Tiket Dulu
                                     </button>
                                 ) : (

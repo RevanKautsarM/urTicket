@@ -27,11 +27,45 @@ class User extends Authenticatable
         'avatar',
         'password',
         'role',
+        'is_active',
+        'nik',
+        'admin_id',
     ];
 
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function permissions()
+    {
+        return $this->belongsToMany(Permission::class, 'admin_permissions');
+    }
+
+    public function organizerApplication()
+    {
+        return $this->hasOne(OrganizerApplication::class)->latestOfMany();
+    }
+
+    public function eventTeamMemberships()
+    {
+        return $this->hasMany(EventTeamMember::class);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'super_admin';
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+        if ($this->role !== 'admin') {
+            return false;
+        }
+        return $this->permissions()->where('name', $permission)->exists();
     }
 
     /**

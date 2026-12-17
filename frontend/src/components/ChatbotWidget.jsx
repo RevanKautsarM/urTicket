@@ -7,7 +7,7 @@ const INITIAL_MESSAGE = {
     sender: 'bot',
     text: 'Halo! 👋 Selamat datang di urTicket Assistant. Ada yang bisa saya bantu hari ini?',
     options: [
-        { id: 'popular_events', label: '🔥 Event Terpopuler', icon: Sparkles },
+        { id: 'popular_events', label: '🔥 Konser Terpopuler', icon: Sparkles },
         { id: 'categories', label: '🎫 Cari Berdasarkan Kategori', icon: Ticket },
         { id: 'payment_info', label: '💳 Cara & Metode Pembayaran', icon: ShieldCheck },
         { id: 'my_tickets', label: '🎟️ Bantuan Tiket Saya', icon: Calendar },
@@ -62,7 +62,7 @@ export default function ChatbotWidget() {
                 const res = await publicService.getEvents();
                 const events = res.data.events.slice(0, 3);
                 addBotResponse(
-                    'Berikut adalah event yang paling banyak dicari saat ini:',
+                    'Berikut adalah konser yang paling banyak dicari saat ini:',
                     [
                         { id: 'categories', label: '🎫 Cari Kategori Lain' },
                         { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
@@ -70,7 +70,7 @@ export default function ChatbotWidget() {
                     events
                 );
             } catch {
-                addBotResponse('Maaf, gagal mengambil data event. Silakan coba lagi nanti.', [
+                addBotResponse('Maaf, gagal mengambil data konser. Silakan coba lagi nanti.', [
                     { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
                 ]);
             }
@@ -78,11 +78,11 @@ export default function ChatbotWidget() {
         }
 
         if (optionId === 'categories') {
-            addBotResponse('Pilih kategori event yang ingin Anda jelajahi:', [
-                { id: 'cat_konser', label: '🎵 Konser Musik' },
-                { id: 'cat_seminar', label: '💻 Seminar & Tech' },
-                { id: 'cat_festival', label: '🍜 Festival Kuliner' },
-                { id: 'cat_olahraga', label: '🏃 Olahraga & Marathon' },
+            addBotResponse('Pilih kategori konser yang ingin Anda jelajahi:', [
+                { id: 'cat_pop', label: '🎵 Konser Pop' },
+                { id: 'cat_rock', label: '🎸 Konser Rock' },
+                { id: 'cat_kpop', label: '🎤 K-Pop' },
+                { id: 'cat_klasik', label: '🎻 Klasik' },
                 { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
             ]);
             return;
@@ -90,10 +90,10 @@ export default function ChatbotWidget() {
 
         if (optionId.startsWith('cat_')) {
             const catMap = {
-                cat_konser: 'Konser',
-                cat_seminar: 'Seminar',
-                cat_festival: 'Festival',
-                cat_olahraga: 'Olahraga'
+                cat_pop: 'Konser Pop',
+                cat_rock: 'Konser Rock',
+                cat_kpop: 'K-Pop',
+                cat_klasik: 'Klasik'
             };
             const catName = catMap[optionId];
             try {
@@ -102,7 +102,7 @@ export default function ChatbotWidget() {
                 const list = filtered.length > 0 ? filtered : res.data.events.slice(0, 2);
 
                 addBotResponse(
-                    `Berikut event untuk kategori **${catName}**:`,
+                    `Berikut konser untuk kategori **${catName}**:`,
                     [
                         { id: 'categories', label: '🎫 Kategori Lain' },
                         { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
@@ -110,7 +110,7 @@ export default function ChatbotWidget() {
                     list
                 );
             } catch {
-                addBotResponse('Gagal mengambil data event kategori tersebut.', [
+                addBotResponse('Gagal mengambil data konser kategori tersebut.', [
                     { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
                 ]);
             }
@@ -125,7 +125,7 @@ export default function ChatbotWidget() {
                 `• **E-Wallet Direct**: Pembayaran cepat dari dompet digital favorit Anda.\n\n` +
                 `Semua transaksi diproses secara real-time dan tiket langsung diterbitkan setelah bayar!`,
                 [
-                    { id: 'popular_events', label: '🔥 Cari Event Dulu' },
+                    { id: 'popular_events', label: '🔥 Cari Konser Dulu' },
                     { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
                 ]
             );
@@ -155,9 +155,9 @@ export default function ChatbotWidget() {
         if (optionId === 'faq') {
             addBotResponse(
                 `Berikut adalah pertanyaan yang sering ditanyakan:\n\n` +
-                `❓ **Berapa batas maksimal tiket?**\nSetiap akun dapat membeli maksimal 2 tiket untuk satu event.\n\n` +
-                `❓ **Apakah ada pilihan kelas/tier tiket?**\nYa! Beberapa event memiliki pilihan tier seperti VIP, Premium, Early Bird, dan Regular dengan harga serta benefit berbeda.\n\n` +
-                `❓ **Bagaimana jika tiket habis?**\nEvent akan ditandai **SOLD OUT** jika kuota seluruh tier sudah habis.`,
+                `❓ **Berapa batas maksimal tiket?**\nSetiap akun dapat membeli maksimal 2 tiket untuk satu konser.\n\n` +
+                `❓ **Apakah ada pilihan kelas/tier tiket?**\nYa! Beberapa konser memiliki pilihan tier seperti VIP, Premium, Early Bird, dan Regular dengan harga serta benefit berbeda.\n\n` +
+                `❓ **Bagaimana jika tiket habis?**\nKonser akan ditandai **SOLD OUT** jika kuota seluruh tier sudah habis.`,
                 [
                     { id: 'payment_info', label: '💳 Tanya Metode Bayar' },
                     { id: 'main_menu', label: '🔙 Kembali ke Menu Utama' }
@@ -173,7 +173,8 @@ export default function ChatbotWidget() {
             {!isOpen && (
                 <button
                     onClick={() => setIsOpen(true)}
-                    className="relative group p-4 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-2xl hover:scale-105 transition-all duration-300 flex items-center justify-center cursor-pointer"
+                    className="relative group p-4 rounded-full text-white shadow-2xl hover:scale-105 transition-all duration-300 flex items-center justify-center cursor-pointer"
+                    style={{ backgroundColor: 'var(--color-primary)' }}
                 >
                     <MessageSquare size={26} />
                     <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-green-400 border-2 border-gray-900 rounded-full animate-pulse"></span>
@@ -189,7 +190,7 @@ export default function ChatbotWidget() {
             {isOpen && (
                 <div className="w-[360px] sm:w-[400px] h-[540px] bg-gray-900 border border-gray-700/80 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
                     {/* Header */}
-                    <div className="bg-gradient-to-r from-purple-700 via-purple-600 to-pink-600 p-4 flex items-center justify-between text-white shadow-md">
+                    <div className="p-4 flex items-center justify-between text-white shadow-md" style={{ backgroundColor: 'var(--color-primary)' }}>
                         <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center">
                                 <Bot size={22} className="text-white" />
@@ -253,7 +254,7 @@ export default function ChatbotWidget() {
                                             >
                                                 <div className="w-12 h-12 rounded-xl bg-gray-900 overflow-hidden shrink-0 border border-gray-700">
                                                     {evt.poster ? (
-                                                        <img src={`http://localhost:8000/storage/${evt.poster}`} alt="" className="w-full h-full object-cover" />
+                                                        <img src={evt.poster?.startsWith('http') ? evt.poster : `http://localhost:8000/storage/${evt.poster}`} alt="" className="w-full h-full object-cover" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center text-[10px] text-gray-500">No Image</div>
                                                     )}

@@ -1,136 +1,371 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import publicService from '../../services/publicService';
-import { Calendar, MapPin, Search } from 'lucide-react';
+import { getStorageUrl } from '../../services/api';
+import {
+    MapPin, Calendar, ArrowRight, Grid, Music, Mic2, Star,
+    Music4, Users, Search, Sparkles, Ticket
+} from 'lucide-react';
+
+const CATEGORIES = [
+    { name: 'Semua', icon: Grid },
+    { name: 'Konser Pop', icon: Music },
+    { name: 'Konser Rock', icon: Music4 },
+    { name: 'K-Pop', icon: Star },
+    { name: 'Klasik', icon: Mic2 },
+    { name: 'Festival Musik', icon: Users },
+];
+
+function EventCardSkeleton() {
+    return (
+        <div className="rounded-2xl overflow-hidden animate-pulse" style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-soft)' }}>
+            <div className="aspect-[16/10] w-full" style={{ backgroundColor: 'var(--bg-muted)' }} />
+            <div className="p-5 space-y-3">
+                <div className="h-4 w-20 rounded" style={{ backgroundColor: 'var(--bg-muted)' }} />
+                <div className="h-5 w-3/4 rounded" style={{ backgroundColor: 'var(--bg-muted)' }} />
+                <div className="h-4 w-1/2 rounded" style={{ backgroundColor: 'var(--bg-muted)' }} />
+            </div>
+        </div>
+    );
+}
 
 export default function EventList() {
     const [events, setEvents] = useState([]);
-    const [locations, setLocations] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState('');
-    const [locationFilter, setLocationFilter] = useState('');
+    const [sortBy, setSortBy] = useState('latest');
+    const [searchInput, setSearchInput] = useState('');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const navigate = useNavigate();
 
-    const fetchEvents = (searchVal = '', locVal = '') => {
+    const searchQuery = searchParams.get('search') || '';
+    const categoryQuery = searchParams.get('category') || '';
+
+    useEffect(() => {
+        setSearchInput(searchQuery);
+    }, [searchQuery]);
+
+    useEffect(() => {
         setLoading(true);
-        publicService.getEvents({ search: searchVal, location: locVal })
+        const query = searchQuery || categoryQuery;
+        publicService.getEvents({ search: query })
             .then(res => {
-                setEvents(res.data.events);
-                if (res.data.locations) setLocations(res.data.locations);
+                let fetched = res.data.events || [];
+                if (categoryQuery && categoryQuery !== 'Semua') {
+                    fetched = fetched.filter(e => e.category?.name === categoryQuery);
+                }
+                setEvents(fetched);
             })
             .catch(err => console.error(err))
             .finally(() => setLoading(false));
+    }, [searchQuery, categoryQuery]);
+
+    const handleSearchSubmit = (e) => {
+        e.preventDefault();
+        if (searchInput.trim()) {
+            searchParams.set('search', searchInput.trim());
+        } else {
+            searchParams.delete('search');
+        }
+        setSearchParams(searchParams);
     };
 
-    useEffect(() => { fetchEvents(); }, []);
+    const handleCategoryClick = (catName) => {
+        if (catName === 'Semua') {
+            searchParams.delete('category');
+        } else {
+            searchParams.set('category', catName);
+        }
+        setSearchParams(searchParams);
+    };
 
-    const handleSearchSubmit = (e) => { e.preventDefault(); fetchEvents(search, locationFilter); };
-    const handleLocationChange = (e) => { const loc = e.target.value; setLocationFilter(loc); fetchEvents(search, loc); };
-    const handleClearFilters = () => { setSearch(''); setLocationFilter(''); fetchEvents('', ''); };
+    const sortedEvents = useMemo(() => {
+        const list = [...events];
+        if (sortBy === 'price_asc') {
+            return list.sort((a, b) => (a.price || 0) - (b.price || 0));
+        }
+        if (sortBy === 'date_asc') {
+            return list.sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+        return list;
+    }, [events, sortBy]);
+
+    const featuredEvent = !searchQuery && !categoryQuery && sortedEvents.length > 0 ? sortedEvents[0] : null;
+
+    const renderPoster = (poster) => getStorageUrl(poster);
+
+    const formatPrice = (event) => {
+        if (event.tiers && event.tiers.length > 0) {
+            const minPrice = Math.min(...event.tiers.map(t => Number(t.price)));
+            return minPrice === 0 ? 'Gratis' : `Mulai Rp ${minPrice.toLocaleString('id-ID')}`;
+        }
+        if (!event.price || Number(event.price) === 0) return 'Gratis';
+        return `Rp ${Number(event.price).toLocaleString('id-ID')}`;
+    };
 
     return (
-        <div className="max-w-7xl mx-auto px-4 py-12">
-            <div className="text-center mb-12">
-                <h1 className="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600 mb-4">
-                    Jelajahi Event Seru
-                </h1>
-                <p className="max-w-2xl mx-auto text-lg" style={{ color: 'var(--text-secondary)' }}>
-                    Temukan dan pesan tiket untuk berbagai acara menarik mulai dari konser, seminar, hingga pameran.
-                </p>
-            </div>
+        <div className="w-full min-h-screen" style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}>
+            {/* ── Modern Split Hero Section ── */}
+            {!searchQuery && !categoryQuery && (
+                <section className="border-b" style={{ borderColor: 'var(--border-soft)', backgroundColor: 'var(--bg-surface)' }}>
+                    <div className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                            {/* Left: Headline + Search */}
+                            <div className="lg:col-span-7 space-y-6">
+                                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold"
+                                    style={{ backgroundColor: 'var(--color-primary-light)', color: 'var(--color-primary)' }}>
+                                    <Sparkles size={14} />
+                                    <span>Platform Tiket Event Modern</span>
+                                </div>
 
-            <form onSubmit={handleSearchSubmit} className="backdrop-blur-xl rounded-2xl p-6 mb-12 flex flex-col md:flex-row gap-4 items-end shadow-xl"
-                style={{ backgroundColor: 'var(--bg-surface-80)', border: '1px solid var(--border-soft)' }}>
-                <div className="flex-1 w-full">
-                    <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Cari Event</label>
-                    <div className="relative">
-                        <input
-                            type="text"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Ketik nama konser, seminar..."
-                            className="w-full pl-11 pr-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-                            style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-soft)', color: 'var(--text-primary)' }}
-                        />
-                        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+                                <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.12]" style={{ color: 'var(--text-primary)' }}>
+                                    Temukan &amp; pesan tiket konser favoritmu di{' '}
+                                    <span style={{ color: 'var(--color-primary)' }}>urTicket</span>
+                                </h1>
+
+                                <p className="text-base sm:text-lg max-w-xl leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                                    Jelajahi konser musik, festival, dan pertunjukan terbaik dengan pemilihan kursi interaktif dan e-ticket Dynamic QR yang aman.
+                                </p>
+
+                                {/* Integrated Search Bar */}
+                                <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5 max-w-xl pt-1">
+                                    <div className="relative flex-1">
+                                        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+                                        <input
+                                            type="text"
+                                            value={searchInput}
+                                            onChange={(e) => setSearchInput(e.target.value)}
+                                            placeholder="Cari nama event, artis, atau kota..."
+                                            className="w-full pl-10 pr-4 py-3 rounded-xl text-sm outline-none border"
+                                            style={{
+                                                backgroundColor: 'var(--bg-input)',
+                                                borderColor: 'var(--border-color)',
+                                                color: 'var(--text-primary)',
+                                            }}
+                                        />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        className="px-6 py-3 rounded-xl text-sm font-semibold text-white shrink-0 hover:opacity-90 cursor-pointer"
+                                        style={{ backgroundColor: 'var(--color-primary)' }}
+                                    >
+                                        Cari Event
+                                    </button>
+                                </form>
+                            </div>
+
+                            {/* Right: Featured Event Spotlight */}
+                            <div className="lg:col-span-5">
+                                {featuredEvent ? (
+                                    <Link
+                                        to={`/events/${featuredEvent.slug}`}
+                                        className="group block rounded-2xl overflow-hidden border transition-transform duration-200 hover:-translate-y-1"
+                                        style={{
+                                            backgroundColor: 'var(--bg-base)',
+                                            borderColor: 'var(--border-soft)',
+                                            boxShadow: 'var(--shadow-md)',
+                                        }}
+                                    >
+                                        <div className="aspect-[16/10] w-full overflow-hidden relative" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                                            {featuredEvent.poster ? (
+                                                <img
+                                                    src={renderPoster(featuredEvent.poster)}
+                                                    alt={featuredEvent.title}
+                                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                                />
+                                            ) : (
+                                                <div className="w-full h-full flex items-center justify-center">
+                                                    <Ticket size={40} style={{ color: 'var(--text-muted)' }} />
+                                                </div>
+                                            )}
+                                            <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[11px] font-bold text-white"
+                                                style={{ backgroundColor: 'var(--color-primary)' }}>
+                                                Featured
+                                            </span>
+                                        </div>
+                                        <div className="p-5">
+                                            <p className="text-xs font-semibold mb-1" style={{ color: 'var(--color-primary)' }}>
+                                                {featuredEvent.category?.name || 'Event'}
+                                            </p>
+                                            <h3 className="text-lg font-bold line-clamp-1 mb-2" style={{ color: 'var(--text-primary)' }}>
+                                                {featuredEvent.title}
+                                            </h3>
+                                            <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                                <span className="flex items-center gap-1.5">
+                                                    <Calendar size={14} />
+                                                    {new Date(featuredEvent.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                                </span>
+                                                <span className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>
+                                                    {formatPrice(featuredEvent)}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </Link>
+                                ) : (
+                                    <EventCardSkeleton />
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {/* ── Main Discovery Section ── */}
+            <section className="max-w-screen-xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+                {/* Category Pills + Sort */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
+                        {CATEGORIES.map((cat) => {
+                            const Icon = cat.icon;
+                            const isActive = (!categoryQuery && cat.name === 'Semua') || categoryQuery === cat.name;
+                            return (
+                                <button
+                                    key={cat.name}
+                                    onClick={() => handleCategoryClick(cat.name)}
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold shrink-0 border cursor-pointer"
+                                    style={{
+                                        backgroundColor: isActive ? 'var(--color-primary)' : 'var(--bg-surface)',
+                                        borderColor: isActive ? 'var(--color-primary)' : 'var(--border-color)',
+                                        color: isActive ? '#FFFFFF' : 'var(--text-secondary)',
+                                    }}
+                                >
+                                    <Icon size={14} />
+                                    <span>{cat.name}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>Urutkan:</span>
+                        <select
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value)}
+                            className="px-3 py-2 rounded-xl text-xs font-semibold border outline-none cursor-pointer"
+                            style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                borderColor: 'var(--border-color)',
+                                color: 'var(--text-primary)',
+                            }}
+                        >
+                            <option value="latest">Terbaru</option>
+                            <option value="date_asc">Tanggal Terdekat</option>
+                            <option value="price_asc">Harga Terendah</option>
+                        </select>
                     </div>
                 </div>
 
-                <div className="w-full md:w-64">
-                    <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>Pilih Daerah / Lokasi</label>
-                    <select
-                        value={locationFilter}
-                        onChange={handleLocationChange}
-                        className="w-full px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-                        style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-soft)', color: 'var(--text-primary)' }}
-                    >
-                        <option value="">Semua Lokasi</option>
-                        {locations.map((loc, idx) => <option key={idx} value={loc}>{loc}</option>)}
-                    </select>
-                </div>
-
-                <div className="flex w-full md:w-auto gap-2">
-                    <button type="submit" className="flex-1 md:flex-initial px-6 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold transition-all shadow-lg shadow-purple-500/25 cursor-pointer text-center">
-                        Cari
-                    </button>
-                    {(search || locationFilter) && (
-                        <button type="button" onClick={handleClearFilters} className="px-4 py-3 rounded-xl font-semibold transition-all cursor-pointer text-center"
-                            style={{ backgroundColor: 'var(--bg-muted)', color: 'var(--text-secondary)' }}>
-                            Reset
+                {/* Section Heading */}
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h2 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                            {searchQuery
+                                ? `Hasil pencarian "${searchQuery}"`
+                                : categoryQuery
+                                    ? `Kategori: ${categoryQuery}`
+                                    : 'Jelajahi Event'}
+                        </h2>
+                        <p className="text-sm mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                            {loading ? 'Memuat daftar event...' : `${sortedEvents.length} event tersedia`}
+                        </p>
+                    </div>
+                    {(searchQuery || categoryQuery) && (
+                        <button
+                            onClick={() => navigate('/')}
+                            className="text-xs font-semibold hover:underline cursor-pointer"
+                            style={{ color: 'var(--color-primary)' }}
+                        >
+                            Reset Filter
                         </button>
                     )}
                 </div>
-            </form>
 
-            {loading ? (
-                <div className="text-center py-20" style={{ color: 'var(--text-primary)' }}>Memuat event...</div>
-            ) : events.length === 0 ? (
-                <div className="text-center py-20 rounded-2xl border" style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}>
-                    Tidak ditemukan event yang cocok dengan kriteria pencarian Anda.
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {events.map(event => (
-                        <div key={event.id} className="rounded-2xl overflow-hidden border hover:border-purple-500/50 transition-all duration-300 group hover:-translate-y-1 hover:shadow-2xl hover:shadow-purple-500/10 flex flex-col"
-                            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}>
-                            <div className="relative h-48 overflow-hidden" style={{ backgroundColor: 'var(--bg-base)' }}>
-                                {event.poster ? (
-                                    <img src={`http://localhost:8000/storage/${event.poster}`} alt={event.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                                ) : (
-                                    <div className="w-full h-full flex items-center justify-center" style={{ color: 'var(--text-muted)' }}>No Image</div>
-                                )}
-                                <div className="absolute top-4 left-4 bg-purple-600/90 backdrop-blur text-white text-xs font-bold px-3 py-1 rounded-full">
-                                    {event.category?.name || 'Umum'}
+                {/* Event Grid */}
+                {loading ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {[1, 2, 3, 4, 5, 6].map((n) => <EventCardSkeleton key={n} />)}
+                    </div>
+                ) : sortedEvents.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {sortedEvents.map((event) => (
+                            <Link
+                                key={event.id}
+                                to={`/events/${event.slug}`}
+                                className="group rounded-2xl overflow-hidden border flex flex-col transition-transform duration-200 hover:-translate-y-1"
+                                style={{
+                                    backgroundColor: 'var(--bg-surface)',
+                                    borderColor: 'var(--border-soft)',
+                                    boxShadow: 'var(--shadow-sm)',
+                                }}
+                            >
+                                <div className="aspect-[16/10] w-full overflow-hidden relative" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                                    {event.poster ? (
+                                        <img
+                                            src={renderPoster(event.poster)}
+                                            alt={event.title}
+                                            loading="lazy"
+                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                        />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center">
+                                            <Ticket size={36} style={{ color: 'var(--text-muted)' }} />
+                                        </div>
+                                    )}
+                                    {event.category?.name && (
+                                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[11px] font-semibold backdrop-blur-md"
+                                            style={{ backgroundColor: 'var(--bg-surface-80)', color: 'var(--text-primary)' }}>
+                                            {event.category.name}
+                                        </span>
+                                    )}
                                 </div>
-                            </div>
 
-                            <div className="p-6 flex flex-col flex-grow">
-                                <h3 className="text-xl font-bold mb-3 line-clamp-2" style={{ color: 'var(--text-primary)' }}>{event.title}</h3>
-
-                                <div className="space-y-2 mb-6">
-                                    <div className="flex items-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                        <Calendar size={16} className="mr-2 text-purple-400" />
-                                        {new Date(event.date).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                                    </div>
-                                    <div className="flex items-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                        <MapPin size={16} className="mr-2 text-purple-400" />
-                                        {event.location}
-                                    </div>
-                                </div>
-
-                                <div className="mt-auto flex items-center justify-between pt-4 border-t" style={{ borderColor: 'var(--border-color)' }}>
+                                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                                     <div>
-                                        <p className="text-xs mb-0.5" style={{ color: 'var(--text-muted)' }}>Mulai dari</p>
-                                        <p className="text-lg font-bold text-purple-400">Rp {event.price.toLocaleString('id-ID')}</p>
+                                        <h3 className="text-base font-bold line-clamp-2 mb-2 group-hover:text-[var(--color-primary)]"
+                                            style={{ color: 'var(--text-primary)' }}>
+                                            {event.title}
+                                        </h3>
+                                        <div className="space-y-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                            <p className="flex items-center gap-1.5">
+                                                <Calendar size={14} style={{ color: 'var(--color-primary)' }} />
+                                                <span>{new Date(event.date).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                                            </p>
+                                            <p className="flex items-center gap-1.5 line-clamp-1">
+                                                <MapPin size={14} style={{ color: 'var(--color-primary)' }} />
+                                                <span className="truncate">{event.location}</span>
+                                            </p>
+                                        </div>
                                     </div>
-                                    <Link to={`/events/${event.slug}`} className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-xl transition-colors">
-                                        Beli Tiket
-                                    </Link>
+
+                                    <div className="pt-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--border-softer)' }}>
+                                        <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+                                            {formatPrice(event)}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--color-primary)' }}>
+                                            <span>Lihat Detail</span>
+                                            <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            )}
+                            </Link>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="rounded-2xl border p-12 text-center" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-soft)' }}>
+                        <Ticket size={40} className="mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
+                        <h3 className="text-lg font-bold mb-1" style={{ color: 'var(--text-primary)' }}>Event tidak ditemukan</h3>
+                        <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
+                            Coba ubah kata kunci pencarian atau pilih kategori lain.
+                        </p>
+                        <button
+                            onClick={() => navigate('/')}
+                            className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                            style={{ backgroundColor: 'var(--color-primary)' }}
+                        >
+                            Lihat Semua Event
+                        </button>
+                    </div>
+                )}
+            </section>
         </div>
     );
 }

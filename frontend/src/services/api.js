@@ -1,7 +1,15 @@
 import axios from 'axios';
 
+export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+export function getStorageUrl(path) {
+    if (!path) return null;
+    if (path.startsWith('http')) return path;
+    return `${API_URL}/storage/${path}`;
+}
+
 const api = axios.create({
-    baseURL: 'http://localhost:8000/api',
+    baseURL: `${API_URL}/api`,
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
@@ -15,6 +23,12 @@ api.interceptors.request.use(
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
+        
+        // Let the browser set the Content-Type with boundary for FormData
+        if (config.data instanceof FormData) {
+            delete config.headers['Content-Type'];
+        }
+        
         return config;
     },
     (error) => {

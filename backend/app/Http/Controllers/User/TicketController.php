@@ -15,17 +15,24 @@ class TicketController extends Controller
     public function index()
     {
         $user = auth()->user();
-        
+        $orderIds = \App\Models\Order::where('user_id', $user->id)->pluck('id');
+
         $tickets = Ticket::with([
                 'order:id,user_id,event_id,ticket_tier_id,order_number,quantity,total_price,status',
                 'order.event:id,title,slug,poster,date,location,price,status',
                 'order.tier:id,name,price',
             ])
-            ->whereHas('order', function($q) use ($user) {
-                $q->where('user_id', $user->id);
-            })
+            ->whereIn('order_id', $orderIds)
             ->latest()
-            ->get(['id', 'order_id', 'ticket_number', 'status', 'seat_code', 'created_at']);
+            ->get(['id', 'order_id', 'ticket_number', 'secret_key', 'status', 'seat_code', 'created_at']);
+
+        // Pastikan tiket lama yang belum punya secret_key tetap mendapatkan secret_key
+        $tickets->each(function ($ticket) {
+            if (empty($ticket->secret_key)) {
+                $ticket->secret_key = bin2hex(random_bytes(16));
+                $ticket->save();
+            }
+        });
 
         return response()->json(['tickets' => $tickets]);
     }
@@ -35,20 +42,24 @@ class TicketController extends Controller
      */
     public function qr($ticketNumber)
     {
-        // Cari tiket (opsional: periksa kepemilikan, tapi karena ini QR code url, kita biarkan publik atau auth)
-        // Di sini saya asumsikan rute ini dilindungi middleware auth, jadi kita cek kepemilikan.
         $user = auth()->user();
-        
-        $ticket = Ticket::where('ticket_number', $ticketNumber)
+
+        $ticket = Ticket::with('order:id,event_id,user_id')
+            ->where('ticket_number', $ticketNumber)
             ->whereHas('order', function($q) use ($user) {
                 $q->where('user_id', $user->id);
             })
             ->firstOrFail();
 
-        // Data yang disimpan dalam QR code
+        // Data yang disimpan dalam QR code (rotasi setiap 30 detik untuk keamanan)
+        $window = (int) floor(time() / 30);
+        $sig = substr(hash_hmac('sha256', $ticket->ticket_number . '|' . $ticket->order->event_id . '|' . $window, config('app.key')), 0, 16);
+
         $qrData = json_encode([
             'ticket_number' => $ticket->ticket_number,
             'event_id'      => $ticket->order->event_id,
+            't'             => $window,
+            'sig'           => $sig,
         ]);
 
         // Generate QR dalam format SVG

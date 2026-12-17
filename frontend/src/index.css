@@ -1,56 +1,101 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #aa3bff;
+  --color-primary: #7455E8;
+  --color-secondary: #A99AF5;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
 }
 
-/* ── Dark theme (default) ── */
+/* ── Light Theme (Off-white #F7F7F5) ── */
 :root {
-  --bg-base:        #111827;  /* gray-900  */
-  --bg-surface:     #1f2937;  /* gray-800  */
-  --bg-surface-80:  rgba(31,41,55,0.8);
-  --bg-muted:       #374151;  /* gray-700  */
-  --bg-muted-50:    rgba(55,65,81,0.5);
-  --bg-input:       rgba(55,65,81,0.5);
-  --text-primary:   #f9fafb;  /* gray-50   */
-  --text-secondary: #9ca3af;  /* gray-400  */
-  --text-muted:     #6b7280;  /* gray-500  */
-  --text-subtle:    #4b5563;  /* gray-600  */
-  --border-color:   #374151;  /* gray-700  */
-  --border-soft:    rgba(55,65,81,0.5);
-  --border-softer:  rgba(55,65,81,0.3);
-  --nav-link-hover: rgba(55,65,81,0.5);
+  --bg-base:        #F7F7F5;
+  --bg-surface:     #FFFFFF;
+  --bg-surface-80:  rgba(255, 255, 255, 0.88);
+  --bg-muted:       #EEEDE9;
+  --bg-muted-50:    rgba(232, 231, 227, 0.55);
+  --bg-input:       #FFFFFF;
+
+  --text-primary:   #171717;
+  --text-secondary: #525252;
+  --text-muted:     #737373;
+  --text-subtle:    #A3A3A3;
+
+  --border-color:   #E8E7E3;
+  --border-soft:    rgba(232, 231, 227, 0.85);
+  --border-softer:  rgba(232, 231, 227, 0.5);
+  --border-strong:  #D4D3CE;
+
+  --color-primary:        #7455E8;
+  --color-primary-hover:  #6242DB;
+  --color-primary-light:  rgba(116, 85, 232, 0.10);
+  --color-primary-text:   #FFFFFF;
+  --color-secondary:      #A99AF5;
+
+  --nav-bg:         rgba(247, 247, 245, 0.88);
+  --nav-link-hover: rgba(23, 23, 23, 0.05);
+
+  --shadow-sm: 0 1px 2px rgba(23, 23, 23, 0.04);
+  --shadow-md: 0 6px 20px rgba(23, 23, 23, 0.06);
+  --shadow-lg: 0 12px 32px rgba(23, 23, 23, 0.08);
 }
 
-/* ── Light theme ── */
-html.light {
-  --bg-base:        #f8fafc;
-  --bg-surface:     #ffffff;
-  --bg-surface-80:  rgba(255,255,255,0.85);
-  --bg-muted:       #e2e8f0;
-  --bg-muted-50:    rgba(241,245,249,0.8);
-  --bg-input:       rgba(241,245,249,0.9);
-  --text-primary:   #0f172a;
-  --text-secondary: #64748b;
-  --text-muted:     #94a3b8;
-  --text-subtle:    #475569;
-  --border-color:   #e2e8f0;
-  --border-soft:    rgba(226,232,240,0.8);
-  --border-softer:  rgba(226,232,240,0.6);
-  --nav-link-hover: rgba(226,232,240,0.7);
+/* ── Dark Theme (Charcoal #171717) ── */
+html.dark {
+  --bg-base:        #171717;
+  --bg-surface:     #1F1F1F;
+  --bg-surface-80:  rgba(31, 31, 31, 0.88);
+  --bg-muted:       #262626;
+  --bg-muted-50:    rgba(38, 38, 38, 0.6);
+  --bg-input:       #222222;
+
+  --text-primary:   #F7F7F5;
+  --text-secondary: #B3B3B0;
+  --text-muted:     #8A8A86;
+  --text-subtle:    #525252;
+
+  --border-color:   #2E2E2E;
+  --border-soft:    rgba(46, 46, 46, 0.85);
+  --border-softer:  rgba(46, 46, 46, 0.5);
+  --border-strong:  #3D3D3D;
+
+  --color-primary:        #7455E8;
+  --color-primary-hover:  #866AF0;
+  --color-primary-light:  rgba(116, 85, 232, 0.16);
+  --color-primary-text:   #FFFFFF;
+  --color-secondary:      #A99AF5;
+
+  --nav-bg:         rgba(23, 23, 23, 0.88);
+  --nav-link-hover: rgba(247, 247, 245, 0.06);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
+/* ── Base Typography & Layout ── */
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   background-color: var(--bg-base);
   color: var(--text-primary);
-  transition: background-color 0.3s ease, color 0.3s ease;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Smooth transition for all themed elements */
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* Smooth interactive transitions */
 *, *::before, *::after {
-  transition-property: background-color, border-color, color, fill, stroke;
-  transition-duration: 0.2s;
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 0.18s;
   transition-timing-function: ease;
 }
+
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+a { text-decoration: none; }

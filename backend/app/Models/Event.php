@@ -8,8 +8,8 @@ class Event extends Model
 {
     protected $fillable = [
         'category_id', 'title', 'slug', 'poster', 
-        'description', 'date', 'location', 'price', 
-        'quota', 'status', 'has_seat_selection'
+        'description', 'date', 'location', 'latitude', 'longitude', 'price', 
+        'quota', 'status', 'has_seat_selection', 'admin_id'
     ];
 
     protected function casts(): array

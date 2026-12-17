@@ -14,6 +14,8 @@ class EventSeat extends Model
         'seat_number',
         'seat_code',
         'status',
+        'user_id',
+        'reserved_until',
     ];
 
     public function event()
